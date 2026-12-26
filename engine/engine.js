@@ -123,7 +123,7 @@ const VB = (() => {
     if (M.setOver) nextSet(M); if (!M.sets.length && !(M.sc[0] + M.sc[1])) M.srv1 = M.srv;
     const steps = [], A = M.srv, B = 1 - A;
     const foe = M.t[1], foeTac = { serve: M.run >= 3 ? 'safe' : foe.serve, guard: guardOf(M.t[0]), w: foe.w };
-    const T = [{ serve: tac.serve, guard: tac.block === 'read' ? null : tac.block, w: PLAN[tac.attack] }, foeTac];
+    const T = [{ serve: tac.serve, guard: tac.block === 'read' ? null : tac.block, w: tac.w || PLAN[tac.attack] }, foeTac];
     const P = (side, s) => M.t[side].p[who(M, side, s)];
     const crew = [0, 1].map(d => [0, 1, 2, 3, 4, 5].map(s => who(M, d, s)));
     MOOD = [0, 1].map(d => crew[d].some(i => has(M.t[d].p[i], 'mood')));

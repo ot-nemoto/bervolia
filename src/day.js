@@ -1,5 +1,5 @@
 // 1日を進める。W: 保存する世界の状態 { G, coach, pol, ... }。戻り値: その日の記事のデータ
-const { VB, C } = require('./game.js'), { seed, next: next1 } = require('./random.js'), A = require('./manager.js'), W8 = require('./writer.js');
+const { VB, C } = require('./game.js'), { seed, next: next1 } = require('./random.js'), A = require('./manager.js'), W8 = require('./writer.js'), L8 = require('./league.js');
 const r1 = v => Math.round(v * 10) / 10, word = s => C.word(s).replace(/(\d+)週間/g, '$1日間').replace(/今週/g, '今日').replace(/来週/g, '明日').replace(/毎週/g, '毎日').replace(/週に/g, '日に').replace(/「試合準備」で忘れずに先発に入れましょう。/, '');
 // 誕生日(MM-DD)。選手の番号から決まり、変わらない
 const birthday = pid => { let h = 7; for (const c of pid + '誕生') h = (h * 33 + c.charCodeAt(0)) >>> 0; return new Date(Date.UTC(2027, 0, 1 + (Math.imul(h, 2654435761) >>> 0) % 365)).toISOString().slice(5, 10); };
@@ -7,7 +7,7 @@ const seasonStart = W => { W.meta = { bought: 0, scouted: false }; };
 
 function create(name) { // 新しい世界
   seed(`${name}:はじまり`); const G = C.fresh('endless'), W = { v: 1, seed: name, no: 0, last: '', seq: 0, G, coach: null, pol: null, polLog: [], coaches: [], prev: [], streak: 0, leagues: [], people: {} };
-  ids(W); W.coach = A.hire(1); G.co = W.coach.type; W.pol = A.makePolicy(G, W.coach, []); seasonStart(W); return W;
+  ids(W); L8.ensure(W); W.coach = A.hire(1); G.co = W.coach.type; W.pol = A.makePolicy(G, W.coach, []); seasonStart(W); return W;
 }
 // 汐見に来た選手へ通し番号を付ける。移籍しても番号は変わらない
 function ids(W) { const add = []; for (const p of W.G.squad) { if (!p.pid) p.pid = 'p' + String(++W.seq).padStart(3, '0'); if (!W.people[p.pid]) { W.people[p.pid] = { name: p.name, role: p.role, from: W.no || 1 }; add.push(p); } } return add; }
@@ -17,7 +17,7 @@ const table = G => C.table(G).map(t => ({ name: t.name, w: t.w, l: t.l, s: t.s, 
 
 function run(W, date) {
   const G = W.G; C.E = true; if (W.last && date <= W.last) throw Error(`${date} はもう終わっています`); seed(`${W.seed}:${date}`); W.no++; W.last = date;
-  const day = G.phase === 'season' ? review(W, date) : match(W, date); ids(W); return day;
+  L8.ensure(W); const was = L8.where(G), day = G.phase === 'season' ? review(W, date) : match(W, date); ids(W); L8.ensure(W); L8.moves(W, was, day); return day;
 }
 
 /* ---------- 試合の日 ---------- */
@@ -40,6 +40,7 @@ function match(W, date) {
   const live = M.sets.map((_, i) => M.log.filter(l => l.n === i + 1).slice(-4).map(l => ({ s: l.s.slice(), w: l.w, t: word(l.say) })));
   const foe = M.t[1].p.map(p => ({ name: p.name, role: p.role, pt: p.st.pt || 0 })).sort((a, b) => b.pt - a.pt)[0];
   const hurtBefore = new Set(G.squad.filter(p => p.out).map(p => p.pid)); C.after(G);
+  const lg = L8.playAll(W, M, note); // ほかの3試合も実際に計算し、簡易計算の結果と置き換える
   const tb = table(G), rank = tb.findIndex(t => t.me) + 1; const streak = W.streak = win ? Math.max(0, W.streak || 0) + 1 : Math.min(0, W.streak || 0) - 1;
   const best = stats[0]; tell(best.p, 'best', `${opp.short}戦でチーム一の活躍（${best.pt}得点${best.dg ? `、好守${best.dg}` : ''}）。`);
   G.squad.forEach(p => { if (p.out && p.out.k === 'hurt' && !hurtBefore.has(p.pid)) tell(p.pid, 'hurt', `${opp.short}戦で負傷。`); }); (G.wake || []).forEach(([n, t]) => { const p = G.squad.find(p => p.name === n); if (p) tell(p.pid, 'grow', `個性「${VB.TRAIT[t][0]}」に目覚める。`); });
@@ -51,7 +52,7 @@ function match(W, date) {
   const art = W8.article({ used: W.words = W.words || {}, no: W.no, win, sets, won, flow, opp: opp.short, best, ace: stats.slice().sort((a, b) => b.pt - a.pt)[0], streak, rankBefore: before || rank, rank, w, rkn: C.rankName(rk) });
   if (E) art.lead.push(`これで第${s}期の全7試合が終了。汐見は${E.rank}位で、${E.mv > 0 ? `${C.rankName(G.rk)}への昇格を決めた` : E.mv < 0 ? `${C.rankName(G.rk)}への降格が決まった` : `来期も${C.rankName(G.rk)}で戦う`}。`); if (E && E.mv > 0) art.head = `${C.rankName(G.rk)}昇格決定！ ` + art.head;
   return { d: date, no: W.no, kind: 'match', s, w, rk, rkn: C.rankName(rk), theme: C.THEME[(rk - 1) % C.THEME.length][0], head: art.head, lead: art.lead, opp, win, sets, won, flow, live, best, foe, stats, rank, streak, table: tb,
-    coach: { name: co.name, n: A.TYPE[co.type].n, say: W8.coachSays(co.type, win, W.words, W.no) }, pol: { n: pol.n, goalText: pol.goalText }, decide: decide.map(tidy), diary: diaries(W, note, win, line), growth: growth.slice(0, 5), rest: pr.rest, news: [...news, ...extra].map(word), note, next: E ? null : next(G), mv: E ? E.mv : 0 };
+    coach: { name: co.name, n: A.TYPE[co.type].n, say: W8.coachSays(co.type, win, W.words, W.no) }, pol: { n: pol.n, goalText: pol.goalText }, decide: decide.map(tidy), diary: diaries(W, note, win, line), growth: growth.slice(0, 5), rest: pr.rest, news: [...news, ...extra].map(word), note, next: E ? null : next(G), mv: E ? E.mv : 0, ...lg };
 }
 const tidy = d => ({ k: d.k, h: word(d.h), t: word(d.t || ''), why: word(d.why || ''), who: d.who || [] });
 // 日記は1日3人まで。出来事のあった選手を優先し、足りなければ先発から
@@ -72,13 +73,13 @@ function review(W, date) {
   // 信頼と、監督の進退
   const was = co.trust, dv = [15, 11, 3, 1, -5, -8, -14, -18][E.rank - 1] + (ok ? 5 : -5); co.trust = Math.max(0, Math.min(100, co.trust + dv)); const out = co.trust <= 15; W.polLog.push({ ...pol, coach: co.name });
   W.leagues.push({ s, rk: E.rk, rkn: C.rankName(E.rk), rank: E.rank, w: G.hist[G.hist.length - 1].w, mv: E.mv, pol: pol.n, ok, coach: co.name, mvp: E.mvp ? E.mvp[0] : '', d: date });
-  const say = W8.REVIEW[E.mv > 0 ? 'up' : E.mv < 0 ? 'down' : ok ? 'ok' : 'ng']; let fresh = null;
+  const say = W8.REVIEW[E.mv > 0 ? 'up' : E.mv < 0 ? 'down' : ok ? 'ok' : 'ng']; let fresh = null; const tb = table(G); W.leagues[W.leagues.length - 1].champ = tb[0].name;
   if (out) { W.coaches.push({ name: co.name, type: co.type, n: A.TYPE[co.type].n, from: co.from, to: s }); W.coach = fresh = A.hire(s + 1, co.type); G.co = fresh.type; }
   C.newSeason(G); seasonStart(W); W.pol = A.makePolicy(G, W.coach, out ? [] : W.polLog.filter(p => p.coach === W.coach.name)); const np = W.pol;
   if (fresh) decide.push({ k: 'coach', h: `${fresh.name}が新監督に就任`, t: `${A.TYPE[fresh.type].n}の監督。${A.TYPE[fresh.type].d}。`, why: `${co.name}監督は、信頼を取り戻せずチームを去った` });
   decide.push({ k: 'policy', h: `第${G.season}期の方針は「${np.n}」`, t: `${np.d}。目標は${np.goalText}。`, why: np.why });
   const lead = [`第${s}期が終わった。汐見は${C.rankName(E.rk)}で${E.rank}位、${G.hist[G.hist.length - 1].w}勝${7 - G.hist[G.hist.length - 1].w}敗。目標の「${pol.goalText}」は${ok ? '達成' : '未達成'}となった。`, `監督が掲げた方針は「${pol.n}」。${ok ? 'その狙いは結果に結びついたと言えるだろう。' : '狙いどおりには進まなかった。'}`, `この日は特別試合も行われ、「${lg.n}」に${leg.won.join('対')}で${lw ? '勝利した' : '敗れた'}。`]; if (E.mvp) lead.push(`期間を通じてチームを引っ張った${E.mvp[0]}が、チームMVPに選ばれた。`);
   const head = fresh ? `${co.name}監督が退任、後任は${fresh.name}` : E.mv > 0 ? `${C.rankName(G.rk)}へ昇格、新たな挑戦が始まる` : E.mv < 0 ? `${C.rankName(G.rk)}へ降格、出直しの期へ` : `第${s}期は${E.rank}位で終了、次は「${np.n}」`;
-  return { d: date, no: W.no, kind: 'review', s, w: 0, rk: E.rk, rkn: C.rankName(E.rk), head, lead, leg, win: null, rank: E.rank, mv: E.mv, ok, coach: { name: co.name, n: A.TYPE[co.type].n, say, trust: [was, co.trust] }, pol: { n: pol.n, goalText: pol.goalText }, decide: decide.map(tidy), diary: diaries(W, note, lw, G.line.map(n => C.by(G, n))), growth: [], news: [...news, ...(E.moves || []), ...(G.news || [])].map(word), note, next: next(G) };
+  return { d: date, no: W.no, kind: 'review', s, w: 0, rk: E.rk, rkn: C.rankName(E.rk), head, lead, leg, win: null, rank: E.rank, mv: E.mv, ok, coach: { name: co.name, n: A.TYPE[co.type].n, say, trust: [was, co.trust] }, pol: { n: pol.n, goalText: pol.goalText }, decide: decide.map(tidy), diary: diaries(W, note, lw, G.line.map(n => C.by(G, n))), growth: [], news: [...news, ...(E.moves || []), ...(G.news || [])].map(word), note, next: next(G), table: tb, games: [], lg: L8.closing(tb, C.rankName(E.rk), s, C.rankName(G.rk)) };
 }
 module.exports = { create, run, birthday, next, table };
