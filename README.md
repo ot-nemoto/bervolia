@@ -32,6 +32,9 @@ R2 のバケット `bervolia-state` に、`latest.tar.gz`（最新）と `snapsh
 
 前の日に戻すときは、Cloudflare の R2 の画面で、戻したい控えをダウンロードし、名前を `latest.tar.gz` にして上書きします。`latest.tar.gz` がなくなったときは、最初からやり直さないように、更新は止まります。
 
+### 観戦の記録
+試合の全プレーを `replays/日付.tar` に1日1回だけ置き、控えには入れません。4試合で約60KBです。ページに載せるのは直近365日分（`src/daily.js` の `KEEP`）で、古い記録も R2 には残ります。
+
 ## 1日の流れ
 | 日 | 内容 |
 |---|---|
@@ -46,10 +49,12 @@ R2 のバケット `bervolia-state` に、`latest.tar.gz`（最新）と `snapsh
 | `src/writer.js` | 記事、監督の言葉、選手の日記。AI記事にするときはここを替える |
 | `src/day.js` | 1日を進める |
 | `src/league.js` | ほかの3試合の計算、全チームの成績、移籍とけが、リーグの記事 |
+| `src/replay.js` | 試合の全プレーを観戦用に記録する |
 | `src/daily.js` | 日付の管理と保存 |
 | `src/game.js` | 難しさの調整（ランクごとの強さ、年俸枠） |
 | `cloudflare/` | 毎朝の起動をする Worker、R2 とのやり取り、ページを送る処理 |
 | `site/` | 表示するページ。`site/data/` は自動で作られる |
+| `site/watch.html` | 試合の観戦（`watch.js` が再生、`motion.js` が選手の動き） |
 | `data/state.json` | 世界の状態（R2 から取得する） |
 
 ## 手元で試す
