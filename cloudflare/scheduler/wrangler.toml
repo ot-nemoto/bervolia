@@ -1,0 +1,19 @@
+# 毎朝の実行を動かす Worker。andarigo の cloudflare/scheduler と同じ作り
+name = "bervolia-scheduler"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+# URL では呼ばせない(Cron Trigger からだけ動く)
+workers_dev = false
+preview_urls = false
+
+[triggers]
+# 毎日 21:17 UTC = 日本時間 6:17。Cron Trigger はアカウント全体で数に限りがあるので、1つだけ使う
+crons = ["17 21 * * *"]
+
+[vars]
+REPOSITORY = "ot-nemoto/bervolia"
+
+# GITHUB_TOKEN(fine-grained PAT。このリポジトリの Actions の Read and write だけ)は Secret に置く。ここには書かない
+
+[observability]
+enabled = true

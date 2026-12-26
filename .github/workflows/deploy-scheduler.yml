@@ -1,0 +1,38 @@
+# 毎朝の実行を動かす Worker を、変更が main に入ったら Cloudflare にデプロイする。Worker の Secret(GITHUB_TOKEN)は変わらない。
+name: Workerをデプロイ
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'cloudflare/scheduler/**'
+      - '.github/workflows/deploy-scheduler.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: deploy-scheduler
+  cancel-in-progress: false
+jobs:
+  deploy:
+    # Cloudflare の設定が済むまでは動かない
+    if: github.ref == 'refs/heads/main' && vars.CLOUDFLARE_ACCOUNT_ID != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: cloudflare/scheduler
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm test
+      - name: Deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          : "${CLOUDFLARE_API_TOKEN:?Secret の CLOUDFLARE_API_TOKEN を設定してください}"
+          npx --yes wrangler@4.168.0 deploy

@@ -1,2 +1,13 @@
-{ "name": "bervolia", "version": "1.0.0", "private": true, "description": "毎日1試合ずつ進む女子バレーボールクラブの物語",
-  "scripts": { "daily": "node src/daily.js", "test": "node test/run.js" }, "engines": { "node": ">=20" } }
+{
+  "name": "bervolia",
+  "version": "1.0.0",
+  "private": true,
+  "description": "毎日1試合ずつ進む女子バレーボールクラブの物語",
+  "scripts": {
+    "daily": "node src/daily.js",
+    "test": "node test/run.js && npm test --prefix cloudflare/scheduler"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

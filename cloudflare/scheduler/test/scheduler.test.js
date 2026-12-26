@@ -1,0 +1,31 @@
+import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+import { afterEach, test } from "node:test";
+import { DAILY, daysLeft, EXPIRY, parseExpiration, run } from "../src/scheduler.js";
+
+const env = { REPOSITORY: "o/r", GITHUB_TOKEN: "dummy" }, now = new Date("2027-01-01T21:17:00Z"), real = globalThis.fetch;
+afterEach(() => { globalThis.fetch = real; });
+const mock = (status, expires) => {
+  const calls = [];
+  globalThis.fetch = async (url, init) => { calls.push({ url, body: JSON.parse(init.body), auth: init.headers.Authorization }); return new Response(status === 204 ? null : "no", { status, headers: expires ? { "github-authentication-token-expiration": expires } : {} }); };
+  return calls;
+};
+
+test("日報の更新を main で1回だけ動かす", async () => {
+  const calls = mock(204, "2027-12-01 00:00:00 UTC"); await run(env, now);
+  assert.deepEqual(calls, [{ url: `https://api.github.com/repos/o/r/actions/workflows/${DAILY}/dispatches`, body: { ref: "main" }, auth: "Bearer dummy" }]);
+});
+test("期限が30日を切ると、知らせるワークフローも動かす", async () => {
+  const calls = mock(204, "2027-01-20 00:00:00 +0900"); await run(env, now);
+  assert.equal(calls.length, 2); assert.match(calls[1].url, new RegExp(EXPIRY)); assert.deepEqual(calls[1].body.inputs, { days: "17", expires: "2027-01-20 00:00:00 +0900" });
+});
+test("失敗とトークンの設定漏れは、Worker の失敗として残す", async () => {
+  mock(401); await assert.rejects(run(env, now), /HTTP 401/); await assert.rejects(run({ REPOSITORY: "o/r" }, now), /GITHUB_TOKEN/);
+});
+test("期限を読む", () => {
+  assert.equal(parseExpiration("2027-01-02 00:00:00 +0900").toISOString(), "2027-01-01T15:00:00.000Z"); assert.equal(parseExpiration("いつか"), null); assert.equal(parseExpiration(null), null);
+  assert.equal(daysLeft(new Date("2027-01-01T00:00:00Z"), now), -1);
+});
+test("動かすワークフローが実際にあり、手動起動を受け付ける", () => {
+  for (const f of [DAILY, EXPIRY]) { const p = new URL(`../../../.github/workflows/${f}`, import.meta.url); assert.ok(existsSync(p)); assert.match(readFileSync(p, "utf8"), /workflow_dispatch:/); }
+});

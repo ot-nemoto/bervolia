@@ -1,11 +1,13 @@
-# 毎朝、日本時間6時17分ごろに1日進めて、ページを更新する。手動実行と、main への変更でも動く(同じ日は二重に進まない)。
+# 1日進めて結果を保存し、Cloudflare Pages のページを更新する。毎朝、Cloudflare の Worker(cloudflare/scheduler)が workflow_dispatch で動かす。
+# main への変更でも動く。同じ日は二重に進まないので、何度動かしてもよい。
 name: 日報を更新
 on:
-  schedule:
-    - cron: '17 21 * * *'
   workflow_dispatch:
   push:
     branches: [main]
+  # Worker からの実行を確かめたら外す
+  schedule:
+    - cron: '17 21 * * *'
 concurrency:
   group: daily
   cancel-in-progress: false
@@ -13,10 +15,13 @@ permissions:
   contents: read
 jobs:
   play:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     permissions:
-      contents: write
+      contents: write # R2 への引っ越しが済んだら read にする
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -24,9 +29,21 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
+      - name: R2 からデータを取得
+        if: env.CLOUDFLARE_ACCOUNT_ID != ''
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: bash cloudflare/state.sh get
       - run: npm test
       - run: npm run daily
-      - name: 結果を保存
+      - name: R2 に保存
+        if: env.CLOUDFLARE_ACCOUNT_ID != ''
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: bash cloudflare/state.sh put
+      # Cloudflare を設定するまでの仮の保存先。引っ越しが済んだら消す
+      - name: Git に保存
+        if: env.CLOUDFLARE_ACCOUNT_ID == ''
         run: |
           git add data site/data
           if git diff --cached --quiet; then echo "新しい結果はありません"; exit 0; fi
@@ -35,19 +52,8 @@ jobs:
           git commit -m "日報を更新 $(TZ=Asia/Tokyo date +%F)"
           git pull --rebase origin main
           git push
-      - uses: actions/upload-pages-artifact@v5
-        with:
-          path: site
-  deploy:
-    needs: play
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.page.outputs.page_url }}
-    steps:
-      - id: page
-        uses: actions/deploy-pages@v5
+      - name: Cloudflare Pages に送る
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT || 'bervolia' }}
+        run: bash cloudflare/deploy-pages.sh

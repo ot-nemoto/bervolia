@@ -1,13 +1,36 @@
 # 汐見ウェーブス日報
 
 女子バレーボールクラブ「汐見ウェーブス」を、ファンとして毎日追いかけるページです。
-毎朝、GitHub Actions が1日分（練習、監督の決断、試合、記事）を計算し、GitHub Pages を更新します。
+毎朝6時17分（日本時間）に、Cloudflare の Worker が GitHub Actions を起動します。Actions が1日分（練習、監督の決断、試合、記事）を計算して Cloudflare R2 に保存し、Cloudflare Pages のページを更新します。
 
-## 最初の設定（1回だけ）
-1. リポジトリの Settings → Pages → Build and deployment の Source を「GitHub Actions」にする
-2. Actions → 「日報を更新」→ Run workflow を押す
+## Cloudflareの設定（1回だけ）
+トークンの値は、下の設定画面にだけ入れます。ファイルやチャットには書きません。
 
-以後は毎朝6時17分ごろ（日本時間）に自動で進みます。GitHubの混雑で遅れることがあります。実行が飛んだ日は、次の実行でまとめて追いつきます（1回に最大14日）。
+1. **Cloudflare の API トークンを作る。** 対象は使うアカウントだけ、権限は Account の「Cloudflare Pages: Edit」「Workers Scripts: Edit」「Workers R2 Storage: Edit」
+2. **GitHub に登録する。** Settings → Secrets and variables → Actions
+   | 種類 | 名前 | 値 |
+   |---|---|---|
+   | Secret | `CLOUDFLARE_API_TOKEN` | 1 のトークン |
+   | Variable | `CLOUDFLARE_ACCOUNT_ID` | Cloudflare のアカウント ID |
+   | Variable（任意） | `CLOUDFLARE_PAGES_PROJECT` | Pages のプロジェクト名。省略すると `bervolia` |
+3. **Actions で「Workerをデプロイ」と「日報を更新」を動かす。** Pages のプロジェクトと R2 のバケット `bervolia-state` は自動で作られ、アドレスは「日報を更新」の Summary に出る
+4. **GitHub のトークンを作る。** Settings → Developer settings → Fine-grained tokens。対象は `bervolia` だけ、権限は「Actions: Read and write」だけ、期限は1年
+5. **Worker に登録する。** Cloudflare の Workers & Pages → `bervolia-scheduler` → Settings → Variables and Secrets で、種類を Secret、名前を `GITHUB_TOKEN` にして 4 の値を入れる
+
+### トークンを作り直す
+期限まで30日を切ると、Issue で知らせが来ます。GitHub の Fine-grained tokens で Regenerate token を押し、新しい値を上の 5 と同じ場所に入れ直してから、Issue を閉じます。
+
+### 更新が止まったとき
+Actions に朝の「日報を更新」がなければ、Cloudflare の Worker の Observability でログを見ます。
+- `HTTP 401`: GitHub のトークンが切れている
+- `HTTP 403`・`404`: トークンの権限か対象のリポジトリが違う
+
+直すまでは、Actions から「日報を更新」を手で動かせます。飛んだ日は、次の実行でまとめて追いつきます（1回に最大14日）。
+
+## データの保存先
+R2 のバケット `bervolia-state` に、`latest.tar.gz`（最新）と `snapshots/`（1日ごとの控え）を置きます。中身は `data/` と `site/data/` です。Cloudflare を設定するまでは Git に保存し、設定後の最初の実行で R2 へ引っ越します。
+
+前の日に戻すときは、Cloudflare の R2 の画面で、戻したい控えをダウンロードし、名前を `latest.tar.gz` にして上書きします。`latest.tar.gz` がなくなったときは、最初からやり直さないように、更新は止まります。
 
 ## 1日の流れ
 | 日 | 内容 |
@@ -24,8 +47,9 @@
 | `src/day.js` | 1日を進める |
 | `src/daily.js` | 日付の管理と保存 |
 | `src/game.js` | 難しさの調整（ランクごとの強さ、年俸枠） |
+| `cloudflare/` | 毎朝の起動をする Worker、R2 とのやり取り、ページを送る処理 |
 | `site/` | 表示するページ。`site/data/` は自動で作られる |
-| `data/state.json` | 世界の状態。消すと最初からやり直しになる |
+| `data/state.json` | 世界の状態（R2 から取得する） |
 
 ## 手元で試す
 ```bash

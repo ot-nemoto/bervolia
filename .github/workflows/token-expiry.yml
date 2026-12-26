@@ -1,0 +1,37 @@
+# Worker が使う GitHub のトークンの期限が30日を切ると、Worker が動かす。「トークンを作り直す」Issue を作る(開いていれば作らない)。
+name: トークンの期限を知らせる
+on:
+  workflow_dispatch:
+    inputs:
+      days:
+        description: '期限までの残りの日数'
+        required: true
+        type: string
+      expires:
+        description: '期限'
+        required: false
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: token-expiry
+  cancel-in-progress: false
+jobs:
+  issue:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          DAYS: ${{ inputs.days }}
+          EXPIRES: ${{ inputs.expires }}
+          TITLE: 毎朝の実行に使うGitHubのトークンを作り直す
+        run: |
+          [[ "$DAYS" =~ ^-?[0-9]+$ ]] || { echo "::error::残りの日数は整数で渡してください"; exit 1; }
+          open=$(gh issue list --state open --limit 500 --json number,title --jq '[.[] | select(.title == env.TITLE) | .number] | first // empty')
+          if [ -n "$open" ]; then echo "Issue $open が開いているので、作りません"; exit 0; fi
+          gh issue create --title "$TITLE" --body "Cloudflare の Worker が使うトークンの期限まで、残り${DAYS}日です（期限: ${EXPIRES:-不明}）。切れると、毎朝の更新が止まります。手順は README の「トークンを作り直す」にあります。"
