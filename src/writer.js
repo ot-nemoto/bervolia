@@ -10,27 +10,27 @@ function turns(flow, sets) {
 }
 function article(x) { // x: {win, sets, won, opp, best, T, streak, rankBefore, rank, w, total, up}
   const T = turns(x.flow, x.sets), n = x.sets.length, [a, b] = x.won, o = x.opp, back = T.find(t => t.win && t.lo <= -4), lost = T.find(t => !t.win && t.hi >= 4), close = T.find(t => t.gap <= 2), last = T[n - 1];
-  const B = x.best, big = Math.max(...T.map(t => t.best[x.win ? 0 : 1]));
+  const B = x.best, big = Math.max(...T.filter(t => t.win === x.win).map(t => t.best[x.win ? 0 : 1]));
   const A = x.ace, wide = Math.max(...T.map(t => t.gap)) >= 9, H = x.win
     ? back && back.i === n - 1 ? ['最終盤の大逆転で{o}を破る', 'あきらめぬ逆転劇、{o}に競り勝つ', '崖っぷちからの大逆転、{o}を振り切る']
       : n === 3 && x.sets[0][0] < x.sets[0][1] ? ['先行されてからの逆転勝利、{o}を下す', '落とした第1セットを取り返し、{o}に勝利', '出遅れをはね返す、{o}に逆転勝ち', '苦しい入りから立て直し、{o}を退ける']
-      : n === 3 ? ['フルセットの熱戦を制す', '{o}との激闘、最後に笑ったのは汐見', '追いつかれても崩れず、{o}に勝ち切る', '{o}の反撃をしのいで白星']
+      : n === 3 ? ['フルセットの熱戦を制す', '{o}との激闘、最後に笑ったのは{m}', '追いつかれても崩れず、{o}に勝ち切る', '{o}の反撃をしのいで白星']
       : wide ? ['{o}を圧倒、ストレート勝ち', '攻守がかみ合い{o}に快勝', '{o}に付け入る隙を与えず', '一方的な展開で{o}を退ける', '{o}相手に会心の勝利']
       : ['{b}が光り、{o}にストレート勝ち', '勝負どころを逃さず{o}を下す', '全員で点を重ね、{o}に勝利', '接戦を2つものにし、{o}に連取', '落ち着いた試合運びで{o}に勝つ', ...(A.pt >= 9 ? ['{a}の{p}得点で{o}に勝利', '{a}が打ちまくり、{o}を攻略'] : [])]
     : n === 3 ? ['フルセットの末、{o}に惜敗', 'あと一歩届かず、{o}に敗れる', '{o}と死闘、最後に力尽きる', '追い上げ及ばず、{o}に屈する']
       : close ? ['競り合いを落とし、{o}に敗戦', '{o}に粘るも、2セットを失う', 'わずかな差に泣く、{o}に黒星', '勝負どころで{o}に押し切られる']
       : wide ? ['{o}の壁は厚く、完敗', '{o}の勢いを止められず', '力の差を見せつけられる、{o}に大敗', '{o}に主導権を渡したまま敗れる'] : ['流れをつかめず{o}に敗れる', '{o}に連取を許し、黒星', '見せ場は作るも{o}に届かず', '{o}の前に沈黙', '課題の残る敗戦、{o}に0対2'];
-  let head = fresh(H, x.used, x.no).replace('{o}', o).replace('{b}', B.name).replace('{a}', A.name).replace('{p}', A.pt);
+  const m = x.me || '汐見', full = x.full || '汐見ウェーブス'; let head = (x.pick ? x.pick(H) : fresh(H, x.used, x.no)).replace('{o}', o).replace('{m}', m).replace('{b}', B.name).replace('{a}', A.name).replace('{p}', A.pt);
   if (x.win && x.streak >= 3) head = `${x.streak}連勝！ ` + head; if (!x.win && x.streak <= -3) head += `、${-x.streak}連敗`;
-  const P = [`${x.rkn}第${x.w}節、汐見ウェーブスは${o}と対戦し、セットカウント${a}対${b}で${x.win ? '勝利した' : '敗れた'}。`];
+  const P = [`${x.rkn}第${x.w}節、${full}は${o}と対戦し、セットカウント${a}対${b}で${x.win ? '勝利した' : '敗れた'}。`];
   if (back) P.push(`第${back.i + 1}セットは一時${-back.lo}点差をつけられたが、${back.best[0] >= 4 ? `${back.best[0]}連続得点で` : '粘り強く'}ひっくり返した。`);
   else if (lost) P.push(`第${lost.i + 1}セットは最大${lost.hi}点をリードしながら、${lost.best[1] >= 4 ? `相手の${lost.best[1]}連続得点で` : '終盤に追いつかれて'}落とした。`);
-  else if (close) P.push(`第${close.i + 1}セットは${x.sets[close.i].join('対')}までもつれ、${close.win ? '汐見が勝負どころをものにした' : 'わずかな差が明暗を分けた'}。`);
-  else if (big >= 5) P.push(`第${T.find(t => t.best[x.win ? 0 : 1] === big).i + 1}セットに${x.win ? '' : '許した'}${big}連続得点${x.win ? 'で主導権を握った' : 'が重くのしかかった'}。`);
-  const st = [B.kl && `スパイク${B.kl}`, B.bk && `ブロック${B.bk}`, B.ace && `サービスエース${B.ace}`].filter(Boolean).join('、');
+  else if (close) P.push(`第${close.i + 1}セットは${x.sets[close.i].join('対')}までもつれ、${close.win ? m + 'が勝負どころをものにした' : 'わずかな差が明暗を分けた'}。`);
+  else if (big >= 5) P.push(`第${T.find(t => t.win === x.win && t.best[x.win ? 0 : 1] === big).i + 1}セットに${x.win ? '' : '許した'}${big}連続得点${x.win ? 'で主導権を握った' : 'が重くのしかかった'}。`);
+  const scene = P[1] || ''; const st = [B.kl && `スパイク${B.kl}`, B.bk && `ブロック${B.bk}`, B.ace && `サービスエース${B.ace}`].filter(Boolean).join('、');
   P.push(B.role === 'L' ? `守りの要の${B.name}は${B.dg}本の好守でチームを支えた。` : B.role === 'S' && B.pt < 8 ? `セッターの${B.name}が${B.as}本の得点を演出し、攻撃をよく組み立てた。` : `${x.win ? '活躍が光ったのは' : '敗戦の中でも奮闘したのは'}${B.name}。${B.pt}得点（${st}）を挙げた。`);
   if (x.rank !== x.rankBefore && x.w > 1) P.push(`この結果、順位は${x.rankBefore}位から${x.rank}位に${x.rank < x.rankBefore ? '上がった' : '下がった'}。`); else P.push(`順位は${x.rank}位。`);
-  return { head, lead: P };
+  return { head, scene, lead: P };
 }
 
 /* ---------- 監督の言葉 ---------- */
@@ -63,4 +63,6 @@ const D = {
 const tone = pid => { let h = 0; for (const c of pid) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h % 4; };
 const diary = (k, pid, used, no) => { const L = D[k][tone(pid)]; return Array.isArray(L) ? fresh(L, used, no) : L; };
 
-module.exports = { article, turns, coachSays: (type, win, used, no) => fresh(VOICE[type][win ? 'win' : 'lose'], used, no), REVIEW, diary, tone: pid => TONE[tone(pid)] };
+const lines = (k, pid) => [].concat(D[k] ? D[k][tone(pid)] : []);
+
+module.exports = { lines, article, turns, coachSays: (type, win, used, no) => fresh(VOICE[type][win ? 'win' : 'lose'], used, no), REVIEW, diary, tone: pid => TONE[tone(pid)] };
