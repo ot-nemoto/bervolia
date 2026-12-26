@@ -9,7 +9,6 @@ const NEW = 8, BACK = 3, MIN = { S: 2, OH: 4, MB: 3, OP: 2, L: 1 }, clamp = C.cl
 // 役割 r で使ったときの総合(慣れは含めない)。like: 監督が重視する能力と強さ
 const at = (p, r) => { const q = { ...p, role: r, nw: 0 }; return C.ovr(q); };
 const worth = (p, r, like = {}) => at(p, r) + Object.entries(C.WT[r]).reduce((a, [k, w]) => a + (like[k] || 0) * (p[k] - mean(p)) * w, 0);
-const fits = p => RO.map(r => Math.round(at(p, r) * 10) / 10);
 
 /* ---------- 新しい選手 ---------- */
 // 能力の配分も身長もランダム。r を探しているクラブは、何人か見た中から r に一番向く選手を連れてくる
@@ -71,4 +70,4 @@ function grow(G) {
   });
 }
 C.mold = mold;
-module.exports = { RO, RN, worth, fits, assign, review, settle, grow, newGoals };
+module.exports = { RO, RN, worth, assign, review, settle, grow, newGoals };
