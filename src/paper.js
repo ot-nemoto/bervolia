@@ -31,11 +31,11 @@ function make(W, day) {
   }).sort((a, b) => b.v - a.v), M = G[0], Y = TYPE[M.type], body = z => z.c.scene ? [z.c.scene] : [];
   const lose = z => fill(say(['{o}は{n}が{p}得点を挙げたが、及ばなかった。', '一方の{o}は、{n}の{p}得点も実らなかった。', '敗れた{o}では、{n}が{p}得点と気を吐いた。']), { o: short(z.foe), n: z.riv.name, p: z.riv.pt }), tell = z => day.clubs[z].say || day.coach.say, boss = z => day.clubs[z].boss;
   // 各セットの点数と、一番長い連続得点。最終節は、優勝がどこに決まったかも必ず書く
-  const mine = day.flows[M.i].map(f => Math.max(...f.split(String(1 - M.m)).map(s => s.length))), run = Math.max(...mine), sets = day.games[M.i].sets.map((s, i) => `第${i + 1}セットは${s[M.m]}対${s[1 - M.m]}`).join('、') + (run >= 4 ? `。${short(M.id)}は第${mine.indexOf(run) + 1}セットに${run}連続得点を奪った。` : 'だった。');
+  const mine = day.flows[M.i].map(f => Math.max(...f.split(String(1 - M.m)).map(s => s.length))), run = Math.max(...mine), seen = /\d+対\d+/.test(M.c.scene || ''), sets = [seen ? '' : day.games[M.i].sets.map((s, i) => `第${i + 1}セットは${s[M.m]}対${s[1 - M.m]}`).join('、') + 'だった。', run >= 4 && !/連続得点/.test(M.c.scene || '') ? `${short(M.id)}は第${mine.indexOf(run) + 1}セットに${run}連続得点を奪った。` : ''].join('');
   const crown = day.w === 7 && M.type !== 'champ' ? [`第${day.s}期の優勝は${T[0].w}勝${T[0].l}敗の${T[0].name}に決まった。`] : [];
   const photo = day.rps && day.rps[M.i] ? shot(day.rps[M.i], M.m, M.ace.p) : null, col = M.c.color ? [M.c.color] : [];
   return { ...base, type: M.type, big: fill(say(Y.big), M.o), kick: fill(say(Y.kick), M.o), sub: fill(say(Y.sub), M.o), g: M.i, m: M.m, id: M.id, foe: M.foe, photo, hero: { ...M.ace, st: stat(M.ace) },
-    lead: [M.c.lead[0], sets, ...body(M), M.c.star, ...col, lose(M), `${short(M.id)}の${last(boss(M.id))}監督は「${tell(M.id).replace(/。$/, '')}」と振り返った。`, (day.w === 7 ? M.c.rank.replace('順位は', '最終順位は') : `${short(M.id)}の${M.c.rank}`), ...crown], say: [[boss(M.foe), short(M.foe), tell(M.foe)]], voice: (([k]) => k ? { p: k.name, t: k.t } : null)(M.c.diary),
+    lead: [M.c.lead[0], ...body(M), ...(sets ? [sets] : []), M.c.star, ...col, lose(M), `${short(M.id)}の${last(boss(M.id))}監督は「${tell(M.id).replace(/。$/, '')}」と振り返った。`, (day.w === 7 ? M.c.rank.replace('順位は', '最終順位は') : `${short(M.id)}の${M.c.rank}`), ...crown], say: [[boss(M.foe), short(M.foe), tell(M.foe)]], voice: (([k]) => k ? { p: k.name, t: k.t } : null)(M.c.diary),
     games: G.slice(1).map(z => ({ g: z.i, m: z.m, id: z.id, foe: z.foe, head: z.c.head, text: [...body(z), z.c.star, lose(z)], say: [[boss(z.id), short(z.id), tell(z.id)], [boss(z.foe), short(z.foe), tell(z.foe)]] })) };
 }
 module.exports = { make };
