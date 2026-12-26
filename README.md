@@ -82,6 +82,8 @@ R2 のバケット `bervolia-state` の `master/`（本番）と `develop/`（�
 | `src/game.js` | 難しさの調整（ランクごとの強さ、年俸枠） |
 | `cloudflare/` | 毎朝の起動をする Worker、R2 とのやり取り、ページを送る処理 |
 | `tools/version.py` | 版を決める |
+| `.github/workflows/claude.yml` | Issue・PR のコメントから Claude に作業を頼む。動かせるのはリポジトリの持ち主だけで、Cloudflare の認証は渡さない |
+| `.claude/` | Claude が従う開発ルール。このリポジトリだけの決まりは `CLAUDE.md` |
 | `site/` | 表示するページ。`site/data/` は自動で作られる |
 | `site/watch.html` | 試合の観戦（`watch.js` が再生、`motion.js` が選手の動き） |
 | `data/state.json` | 世界の状態（R2 から取得する） |
