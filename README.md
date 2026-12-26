@@ -11,7 +11,7 @@
    | 種類 | 名前 | 値 |
    |---|---|---|
    | Secret | `CLOUDFLARE_API_TOKEN` | 1 のトークン |
-   | Variable | `CLOUDFLARE_ACCOUNT_ID` | Cloudflare のアカウント ID |
+   | Variable か Secret | `CLOUDFLARE_ACCOUNT_ID` | Cloudflare のアカウント ID |
    | Variable（任意） | `CLOUDFLARE_PAGES_PROJECT` | Pages のプロジェクト名。省略すると `bervolia` |
 3. **Actions で「Workerをデプロイ」と「日報を更新」を動かす。** Pages のプロジェクトと R2 のバケット `bervolia-state` は自動で作られ、アドレスは「日報を更新」の Summary に出る
 4. **GitHub のトークンを作る。** Settings → Developer settings → Fine-grained tokens。対象は `bervolia` だけ、権限は「Actions: Read and write」だけ、期限は1年
