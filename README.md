@@ -101,7 +101,7 @@ Issue・PR のコメントに `@claude` と書くと、GitHub Actions の中で 
 ### Claude が動かないとき
 Actions の「Claude」の実行（https://github.com/ot-nemoto/bervolia/actions/workflows/claude.yml ）で、コメントを書いた時刻の実行を見ます。Claude 自身のコメントでも灰色（Skipped）の実行が増えるので、赤・黄・緑の実行を先に見ます。
 
-赤（失敗）で原因が空白や依頼の重なりでなければ、Claude 用のトークンの期限切れを疑い、作り直します。
+赤（失敗）のとき、`Check the mention` が失敗していれば `@claude` の前後の空白を、`was updated after the trigger` と出ていれば依頼の重なりを直して、もう一度コメントします。どちらでもなければ、Claude 用のトークンの期限切れを疑い、作り直します。
 1. Claude Code の入ったターミナルで `claude setup-token` を実行し、新しいトークンを表示する
 2. Settings → Secrets and variables → Actions で、Secret `CLAUDE_CODE_OAUTH_TOKEN` を新しい値に更新する（値はファイルやチャットに書かない）
 
