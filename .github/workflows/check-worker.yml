@@ -1,4 +1,4 @@
-name: Workerを調べる(一時)
+name: R2の読み取りを調べる(一時)
 on:
   push:
     branches: [claude/check-worker]
@@ -7,12 +7,16 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
-    env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID }}
+    timeout-minutes: 5
     steps:
-      - run: |
-          b="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/bervolia-scheduler"
-          for p in secrets schedules; do echo "== $p"; curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$b/$p" | jq -c '{ok:.success,errors,items:[(.result.schedules? // .result)[]?|{name,type,cron,modified_on}]}'; done
-          echo "== tail"; timeout 400 npx --yes wrangler@4.168.0 tail bervolia-scheduler --format pretty || true
+      - env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACC: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -eu; w=$(mktemp -d); key=
+          for u in user/tokens/verify accounts/$ACC/tokens/verify; do key=$(curl -s -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" https://api.cloudflare.com/client/v4/$u | jq -r '.result.id // empty'); [ -z "$key" ] || break; done
+          s=$(printf %s "$CLOUDFLARE_API_TOKEN" | sha256sum | cut -d' ' -f1); echo "::add-mask::$s"; printf 'user = "%s:%s"\n' "$key" "$s" > $w/curl.conf
+          for i in $(seq 20); do printf 'url = "https://%s.r2.cloudflarestorage.com/bervolia-state/latest.tar.gz"\noutput = "%s/%s.tar"\n' $ACC $w $i; done > $w/list
+          curl --version | head -1
+          curl -sS --fail --retry 3 --parallel --parallel-max 16 -K $w/curl.conf --aws-sigv4 'aws:amz:auto:s3' -H "x-amz-content-sha256: $(sha256sum < /dev/null | cut -d' ' -f1)" -K $w/list
+          echo "RESULT $(ls $w/*.tar | wc -l)個 種類$(md5sum $w/*.tar | cut -d' ' -f1 | sort -u | wc -l) $(tar tzf $w/1.tar | wc -l)ファイル"
