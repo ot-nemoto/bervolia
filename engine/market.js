@@ -124,11 +124,11 @@
   function recolor(G, i, out) { // 得意分野を伸ばし(総合力はほぼ変えない)、ときどき方針に合わない選手を入れ替える
     const B = C.BOSS[i], T = G.teams[i]; if (B.up && !C.mold) T.p.forEach(p => { if (p.role === 'L') return; C.SK.forEach(k => p[k] = clamp(p[k] + (k === B.up ? 1 : G.eq ? -.25 : -.4), 20, 94 + C.over(G))); });
     if (R() > .4) return; const lack = s => { const p = T.p[s]; return avg(G.teams.flatMap(t => t.p).filter(q => q.role === p.role).map(B.taste)) - B.taste(p); }, s = first(T).map((_, s) => s).filter(s => !likes(i, T.p[s])).sort((a, b) => lack(b) - lack(a))[0]; if (s === undefined || lack(s) <= 0) return;
-    const old = T.p[s], q = place(G, i, s, hire(G, i, old.role, ovr(old))); out.push(`${nm(i)}：${B.n}の${B.name}監督が、${old.name}に代えて${ROLES[q.role]}の${q.name}（${q.h}cm、総合${ovr(q).toFixed(0)}）を獲得`);
+    const old = T.p[s], q = place(G, i, s, hire(G, i, old.role, ovr(old))); out.push(`${nm(i)}：${B.n}の${B.name}監督が、${old.name}に代えて${ROLES[q.role]}の${q.name}（${q.h}cm）を獲得`);
   }
   function stars(G, out) { // スター主義の監督は、よそのエースを交換で引き抜くことがある
     C.BOSS.forEach((B, i) => { if (!B.star || R() > .5) return; const L = G.teams.flatMap((T, j) => j === i ? [] : first(T).map((p, s) => ({ j, s, p }))).filter(x => C.hitter(x.p)).map(x => ({ ...x, m: weakest(G, i, x.p.role, true) })).filter(x => { const d = ovr(x.p) - ovr(G.teams[i].p[x.m]); return d > 2 && d < 8; }).sort((a, b) => ovr(b.p) - ovr(a.p))[0]; if (!L) return;
-      const mine = G.teams[i].p[L.m]; place(G, i, L.m, L.p); place(G, L.j, L.s, mine); out.push(`${nm(i)}：${B.n}の${B.name}監督が、${nm(L.j)}のエース級${L.p.name}（総合${ovr(L.p).toFixed(0)}）を獲得`); });
+      const mine = G.teams[i].p[L.m]; place(G, i, L.m, L.p); place(G, L.j, L.s, mine); out.push(`${nm(i)}：${B.n}の${B.name}監督が、${nm(L.j)}のエース級${L.p.name}（${L.p.h}cm）を獲得`); });
   }
   C.likes = likes;
 
@@ -146,7 +146,7 @@
       for (let s = 7; s < 12; s++) { const p = T.p[s]; if (p.age >= 27 && R() < .5) put(G, i, s, hire(G, i, p.role, power(T) - ri(5, 11), ri(18, 22))); }
       tidy(G, i);
       // 目標の戦力に届かなければ、弱い所を補強する。弾き出された控えは退団
-      for (let t = 0; t < 3 && power(T) < T.base + next; t++) { const B = C.BOSS[i], s = first(T).map((_, s) => s).filter(s => !B.star || C.hitter(T.p[s])).sort((a, b) => ovr(T.p[a]) - ovr(T.p[b]))[0], old = T.p[s], need = (T.base + next - power(T)) * 7, q = place(G, i, weakest(G, i, old.role), hire(G, i, old.role, ovr(old) + clamp(need, 3, 12))); out.push(`${nm(i)}：${old.name}に代わる${ROLES[q.role]}の${q.name}（総合${ovr(q).toFixed(0)}）を補強`); }
+      for (let t = 0; t < 3 && power(T) < T.base + next; t++) { const B = C.BOSS[i], s = first(T).map((_, s) => s).filter(s => !B.star || C.hitter(T.p[s])).sort((a, b) => ovr(T.p[a]) - ovr(T.p[b]))[0], old = T.p[s], need = (T.base + next - power(T)) * 7, q = place(G, i, weakest(G, i, old.role), hire(G, i, old.role, ovr(old) + clamp(need, 3, 12))); out.push(`${nm(i)}：${old.name}に代わる${ROLES[q.role]}の${q.name}（${q.h}cm）を補強`); }
       recolor(G, i, out);
     });
     stars(G, out);
