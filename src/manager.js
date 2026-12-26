@@ -1,6 +1,6 @@
 // 監督の頭脳(ロジック版)。どの関数も「何をしたか t」と「なぜか why」を返す。
 // 後でAI監督に替えるときは、このファイルの判断だけを置き換える。実行はすべてエンジンの関数を通すので、ルール違反は起きない。
-const { VB, C } = require('./game.js'), { next: R, pick } = require('./random.js');
+const { VB, C } = require('./game.js'), { next: R, pick } = require('./random.js'), RL = require('./roles.js');
 const SN = { atk: 'スパイク', blk: 'ブロック', srv: 'サーブ', rec: 'レシーブ', set: 'トス' };
 const RN = { S: 'セッター', OH: 'アウトサイド', MB: 'ミドル', OP: 'オポジット', L: 'リベロ' };
 const avg = L => L.length ? L.reduce((a, b) => a + b, 0) / L.length : 0;
@@ -80,10 +80,12 @@ function market(G, coach, pol, meta) {
   // 補強。1期の人数は監督の型で決まる
   if (meta.bought < T.buy) {
     const bar = (p, fee, sal) => { const W = spare(G, p.role), w = W[0]; if (!w || G.pt < fee + keep) return null; const d = taste(p, pol) - taste(w, pol) - bond(coach, w); if (d < T.gap) return null; const need = G.squad.length >= 13 || C.payroll(G) + sal > C.cap(G); if (need && (!C.canLeave(G, w.n) || C.payroll(G) - w.sal + sal > C.cap(G))) return null; return { d, w: need ? w : null }; };
-    const L = [...G.cand.map(p => ({ p, fee: p.fee, from: p.kind === 'young' ? '新人' : 'スカウト', go: () => C.sign(G, p.id) })), ...G.fa.map(p => ({ p, fee: C.faFee(G, p), from: '自由契約', go: () => C.buyFree(G, p.id) })), ...G.list.map(x => { const q = C.quote(G, x.i, x.n, 0); return q.p.hurt ? null : { p: q.p, fee: q.fee, from: VB.FOES[x.i].short, go: () => C.buy(G, x.i, x.n, 0) }; }).filter(Boolean)]
+    // まだ使われていない選手は、うちのチームならどこで使うかを監督が決める
+    const best = p => { if (p.raw) { p.seen = p.seen || p.role; const L = RL.RO.map(r => { RL.assign(p, r); const w = spare(G, r)[0]; return [r, w ? taste(p, pol) - taste(w, pol) : -99]; }).sort((a, b) => b[1] - a[1]); RL.assign(p, L[0][0]); } return p; }; [...G.cand, ...G.fa].forEach(best);
+    const L = [...G.cand.map(p => ({ p, fee: p.fee, from: p.kind === 'young' ? '新人' : 'スカウト', go: () => C.sign(G, p.id) })), ...G.fa.map(p => ({ p, fee: C.faFee(G, p), from: '自由契約', go: () => C.buyFree(G, p.id) })), ...G.list.map(x => { const q = C.quote(G, x.i, x.n, 0); return q.p.hurt ? null : { p: q.p, fee: q.fee, from: VB.FOES[x.i].short, go: () => C.buy(G, x.i, x.n, 0) || (f => f && C.buyFree(G, f.id))(G.fa.find(f => f.name === q.p.name)) }; }).filter(Boolean)]
       .map(x => ({ ...x, b: bar(x.p, x.fee, C.salary(x.p)) })).filter(x => x.b).sort((a, b) => b.b.d - a.b.d), x = L[0];
     if (x) { let bye = ''; if (x.b.w) { const w = x.b.w, r = C.sell(G, w.n); if (r) { bye = w.name; out.push({ k: 'leave', h: `${w.name}が${r.to ? r.to + 'へ移籍' : '退団'}`, t: r.fee ? `移籍金${r.fee}を得た。` : '', why: `同じ${RN[w.role]}に新しい選手を迎えるため`, who: [w.pid] }); } }
-      if (x.go()) { meta.bought++; const k = POLICY[pol.id].k, q = x.p; out.push({ k: 'join', h: `${RN[q.role]}の${q.name}を獲得（${x.from}）`, t: `身長${q.h}cm、総合${Math.round(C.ovr(q))}。移籍金は${x.fee}。`, why: k && C.WT[q.role][k] && q[k] >= 68 ? `${SN[k]}${Math.round(q[k])}が、「${pol.n}」という方針に合う` : q.pot - C.skill(q) > 9 ? '伸びしろの大きさにほれ込んだ' : `${RN[q.role]}の層を厚くしたかった`, add: q.name }); } }
+      if (x.go()) { meta.bought++; const k = POLICY[pol.id].k, q = x.p; out.push({ k: 'join', h: `${RN[q.role]}の${q.name}を獲得（${x.from}）`, t: `身長${q.h}cm、総合${Math.round(C.ovr(q))}。移籍金は${x.fee}。`, why: q.seen && q.seen !== q.role ? `スカウトの報告は${RN[q.seen]}だったが、監督は${RN[q.role]}で光ると見た` : k && C.WT[q.role][k] && q[k] >= 68 + (G.rk - 1) * 3 ? `${SN[k]}${Math.round(q[k])}が、「${pol.n}」という方針に合う` : q.pot - C.skill(q) > 9 ? '伸びしろの大きさにほれ込んだ' : `${RN[q.role]}の層を厚くしたかった`, add: q.name }); } }
   }
   // 候補探し。期に1回
   if (!meta.scouted && G.mi >= 1 && G.pt > keep + 15 && meta.bought < T.buy) { const role = weakRole(G), kind = pol.id === 'young' ? 'young' : T.kind; if (C.search(G, kind, role)) { meta.scouted = true; out.push({ k: 'scout', h: `${RN[role]}の${{ young: '新人', univ: '経験者', pro: '即戦力' }[kind]}を探し始める`, t: '3人の候補が見つかった。', why: `先発の${RN[role]}が、リーグの中で見劣りすると感じた` }); } }
@@ -118,4 +120,7 @@ function tactics(M, coach, pol) {
 }
 const play = (G, coach, pol) => { const M = G.M; while (!M.over) { if (M.run <= -(coach.type === 'fire' ? 3 : 4)) VB.timeout(M, 0); VB.rally(M, tactics(M, coach, pol)); if (M.setOver && !M.over) { C.autoMid(M); VB.nextSet(M); } } return M; };
 
-module.exports = { TYPE, POLICY, SN, RN, hire, makePolicy, answer, practice, market, raise, lineup, play, strength };
+// 転向を考えるときの好み。期の方針と、監督の信念で決まる
+const roleLike = (coach, pol) => { const o = {}, k = POLICY[pol.id].k; for (const x of TYPE[coach.type].like) if (POLICY[x].k) o[x] = .4; if (k) o[k] = (o[k] || 0) + 1; return o; };
+
+module.exports = { roleLike, TYPE, POLICY, SN, RN, hire, makePolicy, answer, practice, market, raise, lineup, play, strength };

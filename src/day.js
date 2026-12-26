@@ -1,5 +1,5 @@
 // 1日を進める。W: 保存する世界の状態 { G, coach, pol, ... }。戻り値: その日の記事のデータ
-const { VB, C } = require('./game.js'), { seed, next: next1 } = require('./random.js'), A = require('./manager.js'), W8 = require('./writer.js'), L8 = require('./league.js');
+const { VB, C } = require('./game.js'), { seed, next: next1 } = require('./random.js'), A = require('./manager.js'), W8 = require('./writer.js'), L8 = require('./league.js'), RL = require('./roles.js');
 const r1 = v => Math.round(v * 10) / 10, word = s => C.word(s).replace(/(\d+)週間/g, '$1日間').replace(/今週/g, '今日').replace(/来週/g, '明日').replace(/毎週/g, '毎日').replace(/週に/g, '日に').replace(/「試合準備」で忘れずに先発に入れましょう。/, '');
 // 誕生日(MM-DD)。選手の番号から決まり、変わらない
 const birthday = pid => { let h = 7; for (const c of pid + '誕生') h = (h * 33 + c.charCodeAt(0)) >>> 0; return new Date(Date.UTC(2027, 0, 1 + (Math.imul(h, 2654435761) >>> 0) % 365)).toISOString().slice(5, 10); };
@@ -30,7 +30,7 @@ function match(W, date) {
   push([A.answer(G, co)]); push(A.market(G, co, pol, W.meta)); const came = ids(W);
   came.forEach(p => tell(p.pid, 'join', `汐見に入団。${A.RN[p.role]}、${p.h}cm。`)); for (const d of decide) if (d.add) { const p = came.find(p => p.name === d.add); d.who = [...(d.who || []), ...(p ? [p.pid] : [])]; delete d.add; }
   push(A.raise(G));
-  const pr = A.practice(G, co, pol); news.push(...G.news); push(A.lineup(G, co, pol, W.prev)); G.squad.forEach(p => p.fo = C.recommend(p));
+  const pr = A.practice(G, co, pol); RL.grow(G); news.push(...G.news); push(A.lineup(G, co, pol, W.prev)); G.squad.forEach(p => p.fo = C.recommend(p));
   // 成長: 1日の伸びと、節目(5の倍数)を越えた能力。伝授などの伸びは出来事として別に記す
   const growth = []; G.squad.forEach(p => { const b = pr.was[p.pid]; if (b) C.SK.forEach((k, i) => { const g = p[k] - b[i]; if (g >= .05) { growth.push({ p: p.pid, k, g: r1(g), v: Math.round(p[k]) }); if (C.WT[p.role][k] && Math.floor(p[k] / 5) > Math.floor(b[i] / 5)) tell(p.pid, 'grow', `${A.SN[k]}が${Math.floor(p[k] / 5) * 5}に到達。`); } }); }); growth.sort((a, b) => b.g - a.g);
   const opp = next(G), rk = G.rk, before = rankOf(G), s = G.season, w = G.mi + 1; G.M = C.newMatch(G); const M = A.play(G, co, pol), win = VB.winner(M) === 0;
@@ -41,7 +41,7 @@ function match(W, date) {
   const foe = M.t[1].p.map(p => ({ name: p.name, role: p.role, pt: p.st.pt || 0 })).sort((a, b) => b.pt - a.pt)[0];
   const hurtBefore = new Set(G.squad.filter(p => p.out).map(p => p.pid)); C.after(G);
   const lg = L8.playAll(W, M, note); // ほかの3試合も実際に計算し、簡易計算の結果と置き換える
-  const tb = table(G), rank = tb.findIndex(t => t.me) + 1; const streak = W.streak = win ? Math.max(0, W.streak || 0) + 1 : Math.min(0, W.streak || 0) - 1;
+  RL.settle(W, tell); const tb = table(G), rank = tb.findIndex(t => t.me) + 1; const streak = W.streak = win ? Math.max(0, W.streak || 0) + 1 : Math.min(0, W.streak || 0) - 1;
   const best = stats[0]; tell(best.p, 'best', `${opp.short}戦でチーム一の活躍（${best.pt}得点${best.dg ? `、好守${best.dg}` : ''}）。`);
   G.squad.forEach(p => { if (p.out && p.out.k === 'hurt' && !hurtBefore.has(p.pid)) tell(p.pid, 'hurt', `${opp.short}戦で負傷。`); }); (G.wake || []).forEach(([n, t]) => { const p = G.squad.find(p => p.name === n); if (p) tell(p.pid, 'grow', `個性「${VB.TRAIT[t][0]}」に目覚める。`); });
   (G.tied || []).forEach(([a, b]) => [a, b].forEach((n, i) => { const p = G.squad.find(p => p.name === n); if (p) tell(p.pid, 'tie', `${i ? a : b}との連係が「抜群」に。`); }));
@@ -75,11 +75,14 @@ function review(W, date) {
   W.leagues.push({ s, rk: E.rk, rkn: C.rankName(E.rk), rank: E.rank, w: G.hist[G.hist.length - 1].w, mv: E.mv, pol: pol.n, ok, coach: co.name, mvp: E.mvp ? E.mvp[0] : '', d: date });
   const say = W8.REVIEW[E.mv > 0 ? 'up' : E.mv < 0 ? 'down' : ok ? 'ok' : 'ng']; let fresh = null; const tb = table(G); W.leagues[W.leagues.length - 1].champ = tb[0].name;
   if (out) { W.coaches.push({ name: co.name, type: co.type, n: A.TYPE[co.type].n, from: co.from, to: s }); W.coach = fresh = A.hire(s + 1, co.type); G.co = fresh.type; }
-  C.newSeason(G); seasonStart(W); W.pol = A.makePolicy(G, W.coach, out ? [] : W.polLog.filter(p => p.coach === W.coach.name)); const np = W.pol;
+  RL.newGoals(G); C.newSeason(G); seasonStart(W); W.pol = A.makePolicy(G, W.coach, out ? [] : W.polLog.filter(p => p.coach === W.coach.name)); const np = W.pol;
   if (fresh) decide.push({ k: 'coach', h: `${fresh.name}が新監督に就任`, t: `${A.TYPE[fresh.type].n}の監督。${A.TYPE[fresh.type].d}。`, why: `${co.name}監督は、信頼を取り戻せずチームを去った` });
   decide.push({ k: 'policy', h: `第${G.season}期の方針は「${np.n}」`, t: `${np.d}。目標は${np.goalText}。`, why: np.why });
+  // 転向。汐見の分は監督の決断として、ほかのチームの分はリーグの話題として伝える
+  const turns = RL.review(W, { like: A.roleLike(W.coach, np), fresh: !!fresh }); ids(W);
+  for (const t of turns) { const x = `${RL.RN[t.from]}から${RL.RN[t.to]}へ転向`; tell(t.p, 'turn', `${x}。`); if (!t.club) decide.push({ k: 'turn', h: `${t.name}を${x}`, t: t.back ? '前にも経験のある役割なので、すぐに慣れそうだ。' : '慣れるまでは、力を出しきれない日が続く。', why: t.why, who: [t.p] }); }
   const lead = [`第${s}期が終わった。汐見は${C.rankName(E.rk)}で${E.rank}位、${G.hist[G.hist.length - 1].w}勝${7 - G.hist[G.hist.length - 1].w}敗。目標の「${pol.goalText}」は${ok ? '達成' : '未達成'}となった。`, `監督が掲げた方針は「${pol.n}」。${ok ? 'その狙いは結果に結びついたと言えるだろう。' : '狙いどおりには進まなかった。'}`, `この日は特別試合も行われ、「${lg.n}」に${leg.won.join('対')}で${lw ? '勝利した' : '敗れた'}。`]; if (E.mvp) lead.push(`期間を通じてチームを引っ張った${E.mvp[0]}が、チームMVPに選ばれた。`);
   const head = fresh ? `${co.name}監督が退任、後任は${fresh.name}` : E.mv > 0 ? `${C.rankName(G.rk)}へ昇格、新たな挑戦が始まる` : E.mv < 0 ? `${C.rankName(G.rk)}へ降格、出直しの期へ` : `第${s}期は${E.rank}位で終了、次は「${np.n}」`;
-  return { d: date, no: W.no, kind: 'review', s, w: 0, rk: E.rk, rkn: C.rankName(E.rk), head, lead, leg, win: null, rank: E.rank, mv: E.mv, ok, coach: { name: co.name, n: A.TYPE[co.type].n, say, trust: [was, co.trust] }, pol: { n: pol.n, goalText: pol.goalText }, decide: decide.map(tidy), diary: diaries(W, note, lw, G.line.map(n => C.by(G, n))), growth: [], news: [...news, ...(E.moves || []), ...(G.news || [])].map(word), note, next: next(G), table: tb, games: [], lg: L8.closing(tb, C.rankName(E.rk), s, C.rankName(G.rk)) };
+  return { d: date, no: W.no, kind: 'review', turns, s, w: 0, rk: E.rk, rkn: C.rankName(E.rk), head, lead, leg, win: null, rank: E.rank, mv: E.mv, ok, coach: { name: co.name, n: A.TYPE[co.type].n, say, trust: [was, co.trust] }, pol: { n: pol.n, goalText: pol.goalText }, decide: decide.map(tidy), diary: diaries(W, note, lw, G.line.map(n => C.by(G, n))), growth: [], news: [...news, ...(E.moves || []), ...(G.news || [])].map(word), note, next: next(G), table: tb, games: [], lg: L8.closing(tb, C.rankName(E.rk), s, C.rankName(G.rk)) };
 }
 module.exports = { create, run, birthday, next, table };

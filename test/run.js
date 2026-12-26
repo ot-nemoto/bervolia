@@ -13,6 +13,12 @@ try {
   // 観戦の記録: 毎日4試合あり、最後の得点が結果と合い、状態のファイルには混ざらない
   const un = f => JSON.parse(require('zlib').gunzipSync(fs.readFileSync(path.join(a, 'site/data/replays', f)))); A.deepEqual(I.rp, I.days.filter(d => d.kind === 'match').map(d => d.d)); A.ok(!('rps' in D)); A.ok(!/"F0"|"steps"/.test(fs.readFileSync(a + '/data/state.json', 'utf8')));
   D.games.forEach((g, i) => { const R = un(`${D.d}-${i}.json.gz`), won = [0, 0]; A.deepEqual(R.sets, g.sets); A.equal(R.a, g.a); R.sets.forEach((s, k) => { won[s[0] > s[1] ? 0 : 1]++; A.deepEqual(R.r.filter(r => r.n === k + 1).pop().s, s); }); A.deepEqual(won, g.won); for (const r of R.r) { A.ok(r.t.length && r.k.length === 2); for (const s of r.t) A.ok(s.o.every(Number.isFinite)); } });
+  // 役割と成長: 転向しても人数がそろい、相手チームの選手も一人ひとり違う伸び方をする
+  { const { create, run } = require('../src/day.js'), { plus } = require('../src/daily.js'), W = create('role'), sum = p => p.atk + p.blk + p.srv + p.rec + p.set, need = { S: 2, OH: 3, MB: 3, OP: 2, L: 1 }; let turns = 0;
+    for (let i = 0; i < 80; i++) { const was = new Map(W.G.teams.flatMap(T => T.p.map(p => [p.pid, sum(p)]))), d = run(W, plus('2027-01-01', i)); if (d.kind === 'review') { turns += d.turns.length; for (const t of d.turns) A.notEqual(t.from, t.to); continue; }
+      const up = W.G.teams.flatMap(T => T.p).filter(p => was.has(p.pid)).map(p => sum(p) - was.get(p.pid)); A.ok(up.every(v => v > -1e-6 && v < 12), '能力は急に変わらない'); if (d.w < 7) A.ok(new Set(up.map(v => v.toFixed(3))).size > 20, '伸び方は一人ひとり違う');
+      W.G.teams.forEach(T => { A.equal(T.p.length, 12); T.p.slice(0, 7).forEach((p, s) => A.equal(p.role, ['S', 'OH', 'MB', 'OP', 'OH', 'MB', 'L'][s])); }); }
+    A.ok(turns > 3, '監督が選手を転向させる'); }
   const real = path.join(__dirname, '../data/state.json'); if (fs.existsSync(real)) { const W = JSON.parse(fs.readFileSync(real)); require('../src/day.js').run(W, '2099-01-01'); } // 本物の続きも計算できるか(保存しない)
   console.log('すべて通りました');
 } finally { fs.rmSync(a, { recursive: true }); fs.rmSync(b, { recursive: true }); }

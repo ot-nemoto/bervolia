@@ -12,7 +12,7 @@ function publish(W, day, index) { // 表示用のデータを書き出す
   const now = new Set(G.squad.map(p => p.pid)), all = L8.world(G);
   for (const pid of new Set([...all.keys(), ...Object.keys(note)])) {
     const f = path.join(OUT, 'players', pid + '.json'), at = all.get(pid), p = at && at.p, who = p || W.people[pid]; if (!who) continue; const P = read(f, { id: pid, name: who.name, role: who.role, log: [], ev: [] });
-    if (at) P.club = at.club; else delete P.club;
+    if (at) P.club = at.club; else delete P.club; if (p) P.role = p.role; if (p && W.people[pid]) W.people[pid].role = p.role;
     if (p) P.log.push([day.no, day.d, r1(C.ovr(p)), ...C.SK.map(k => r1(p[k]))]); for (const x of note[pid] || []) P.ev.push([day.d, x.k, x.t]); write(f, P);
   }
   // 去った選手

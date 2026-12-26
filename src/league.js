@@ -1,5 +1,5 @@
 // リーグ全体。汐見以外の試合も実際に計算し、8チーム全員の成績、移籍、けがを記録する。チームの番号は 0=汐見、1〜7=相手
-const { VB, C } = require('./game.js'), { next: R, pick } = require('./random.js'), A = require('./manager.js'), RP = require('./replay.js');
+const { VB, C } = require('./game.js'), { next: R, pick } = require('./random.js'), A = require('./manager.js'), RP = require('./replay.js'), RL = require('./roles.js');
 const r1 = v => Math.round(v * 10) / 10, short = i => i ? VB.FOES[i - 1].short : '汐見', full = i => i ? VB.FOES[i - 1].name : '汐見ウェーブス', KEY = ['pt', 'kl', 'bk', 'ace', 'dg', 'as'];
 const rosters = G => [G.squad, ...G.teams.map(T => T.p)];
 const world = G => new Map(rosters(G).flatMap((P, club) => P.map(p => [p.pid, { p, club }])));
@@ -58,7 +58,7 @@ function summary(W) {
   const teams = ros.map((P, i) => { const F = i ? P.slice(0, 7) : G.line.map(n => C.by(G, n)), t = tb.find(t => t.id === i), B = i && C.BOSS[i - 1]; return { id: i, name: full(i), short: short(i), col: i ? VB.FOES[i - 1].col : '#0c6f73', boss: i ? B.name : W.coach.name, style: i ? B.n : T.n, about: i ? B.d : T.d, rank: tb.indexOf(t) + 1, w: t.w, l: t.l, s: t.s, run: G.rounds.length ? streak(G, i) : 0,
     form: G.rounds.map(r => { const x = r.find(x => x[0] === i || x[1] === i), m = x[0] === i; return [m ? x[1] : x[0], ...(m ? [x[4], x[5]] : [x[5], x[4]])]; }), ovr: r1(F.reduce((a, p) => a + C.ovr(p), 0) / 7),
     pw: Object.entries(POS).map(([k, R]) => { const L = F.filter(p => R.includes(p.role)); return r1(L.reduce((a, p) => a + p[k], 0) / L.length); }),
-    players: P.map(p => ({ id: p.pid, name: p.name, role: p.role, h: p.h, grow: C.growth(p.age), ovr: r1(C.ovr(p)), pot: Math.round(p.pot + C.lift(p)), sk: C.SK.map(k => Math.round(p[k])), tr: p.tr.map(t => VB.TRAIT[t][0]), first: F.includes(p), cap: cap === p, out: i ? p.hurt ? 'hurt' : '' : p.out ? p.out.k : '', st: W.st[p.pid] && W.st[p.pid].s === G.season ? W.st[p.pid].a : null, c: W.st[p.pid] ? W.st[p.pid].c : null })).sort((a, b) => b.first - a.first || b.ovr - a.ovr) }; });
+    players: P.map(p => ({ id: p.pid, name: p.name, role: p.role, h: p.h, grow: C.growth(p.age), ovr: r1(C.ovr(p)), pot: Math.round(p.pot + C.lift(p)), sk: C.SK.map(k => Math.round(p[k])), fit: RL.fits(p), nw: Math.ceil(p.nw || 0), tr: p.tr.map(t => VB.TRAIT[t][0]), first: F.includes(p), cap: cap === p, out: i ? p.hurt ? 'hurt' : '' : p.out ? p.out.k : '', st: W.st[p.pid] && W.st[p.pid].s === G.season ? W.st[p.pid].a : null, c: W.st[p.pid] ? W.st[p.pid].c : null })).sort((a, b) => b.first - a.first || b.ovr - a.ovr) }; });
   return { v: 1, s: G.season, rkn: C.rankName(G.rk), theme: C.theme(G).slice(0, 2), total: G.eq ? C.total(G) : 0, w: G.rounds.length, teams, next: G.phase === 'season' ? [] : pairs(G), from: W.stFrom.s === G.season && W.stFrom.w > 1 ? W.stFrom.w : 0 };
 }
 module.exports = { ensure, world, where, playAll, moves, summary, closing, short };
