@@ -91,7 +91,7 @@ R2 のバケット `bervolia-state` の `master/`（本番）と `develop/`（�
 ## コメントから Claude に頼む
 Issue・PR のコメントに `@claude` と書くと、GitHub Actions の中で Claude が作業します（`.github/workflows/claude.yml`）。
 
-1. **頼む。** Issue に目的と作業の内容を書き、コメントで `@claude この Issue を進めて` と頼む。Claude は調査結果と方針をコメントして止まる（コードはまだ変えない）
+1. **頼む。** Issue に目的と作業の内容を書き、Label（`enhancement`・`fix` など）を1つ以上付けて、コメントで `@claude この Issue を進めて` と頼む。Claude は調査結果と方針をコメントして止まる（コードはまだ変えない）
 2. **承認する。** 方針でよければ `@claude 承認。進めて` とコメントする。Claude が PR を作り、レビューと対応、CI の確認まで進めて、結果をまとめてコメントする
 3. **マージする。** まとめを読み、問題がなければ人がマージする（Claude はマージしない）
 
