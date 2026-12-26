@@ -34,4 +34,4 @@ jobs:
           [[ "$DAYS" =~ ^-?[0-9]+$ ]] || { echo "::error::残りの日数は整数で渡してください"; exit 1; }
           open=$(gh issue list --state open --limit 500 --json number,title --jq '[.[] | select(.title == env.TITLE) | .number] | first // empty')
           if [ -n "$open" ]; then echo "Issue $open が開いているので、作りません"; exit 0; fi
-          gh issue create --title "$TITLE" --body "Cloudflare の Worker が使うトークンの期限まで、残り${DAYS}日です（期限: ${EXPIRES:-不明}）。切れると、毎朝の更新が止まります。手順は README の「トークンを作り直す」にあります。"
+          gh issue create --title "$TITLE" --label ci --body "Cloudflare の Worker が使うトークンの期限まで、残り${DAYS}日です（期限: ${EXPIRES:-不明}）。切れると、毎朝の更新が止まります。手順は README の「トークンを作り直す」にあります。"
