@@ -6,7 +6,7 @@ const RN = { S: 'セッター', OH: 'アウトサイド', MB: 'ミドル', OP: '
 const avg = L => L.length ? L.reduce((a, b) => a + b, 0) / L.length : 0;
 
 /* ---------- 監督本人 ---------- */
-const SEI = '相馬 榊 早川 日向 真壁 結城 若林 滝沢 冬木 久我 柏木 御堂'.split(' '), MEI = 'けいこ まもる ひろみ あきら ようこ つかさ なおみ しのぶ みちる たまき'.split(' ');
+const SEI = '相馬 榊 早川 日向 真壁 結城 若林 滝沢 冬木 久我 柏木 御堂'.split(' '), MEI = '恵子 守 博美 明 洋子 司 直美 忍 満 環'.split(' ');
 const TYPE = {
   dev: { n: '育成型', d: '今日の1勝より、半年後の伸びを大事にする', like: ['young', 'all', 'rec'], buy: 1, gap: 7, kind: 'young', rest: .4 },
   tac: { n: '戦術型', d: '相手をよく調べ、弱点を突いて勝つ', like: ['blk', 'srv', 'all'], buy: 1, gap: 5, kind: 'univ', rest: .4 },

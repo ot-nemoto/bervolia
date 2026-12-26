@@ -20,7 +20,7 @@ const TERM = {
   block: ['ブロックポイント', 'ネット際で跳んで打球を直接はね返し、得点になりました。攻撃を読まれると止められやすくなります。'],
   blockout: ['ブロックアウト', 'ブロックの手に当たって外へ出たボールは、打った側の得点。わざと狙う高等技術です。']
 };
-const store = { get: (k, z) => { try { return JSON.parse(localStorage.getItem('shiomi-daily-' + k)) ?? z; } catch (e) { return z; } }, set: (k, v) => { try { localStorage.setItem('shiomi-daily-' + k, JSON.stringify(v)); } catch (e) { } } }, oshi = PH ? '' : store.get('oshi', ''), ID = location.hash.slice(1);
+const store = { get: (k, z) => { try { return JSON.parse(localStorage.getItem('shiomi-daily-' + k)) ?? z; } catch (e) { return z; } }, set: (k, v) => { try { localStorage.setItem('shiomi-daily-' + k, JSON.stringify(v)); } catch (e) { } } }, ID = location.hash.slice(1);
 let D, M, at = 0, anim = null, call = null, on = false, sp = 1, hi = false, HL = new Set(), last = 0, term = 'serve';
 // 記録の1ラリーを、動きの計算(MOTION.plan)が読める形に戻す
 const rally = i => { const r = D.r[i], F = f => Object.fromEntries(f.flatMap((x, d) => x ? [[d, Object.fromEntries(x.flatMap((p, s) => p ? [[s, p]] : []))]] : [])), P = o => ({ x: o[0], y: o[1], z: o[2] }); return { win: r.w, say: r.y, term: r.m, call: r.c, crew: r.k, x: r.x, steps: r.t.map(s => ({ side: s.d, by: s.b, act: s.a, to: P(s.o), h: s.h, d: s.u, say: s.y, term: s.m, F: F(s.F), from: s.f && P(s.f), F0: s.F0 && F(s.F0), mode: s.mo, block: s.bl && { side: 1 - s.d, s: s.bl }, lane: s.l, g: s.g, mb: s.q })) }; };
@@ -79,7 +79,6 @@ function man(q, T, p, dir) { // q: moveの結果。x=前方, y=上の体座標�
   limb([[hd[0] - .13, hd[1] + .08], [hd[0] - .27 + tl * .5, hd[1] + .04 + lift * .5], [hd[0] - .32 + tl, hd[1] - .15 + lift]], .09, hr);
   let a = pt([hd[0] - .015, hd[1] + .025]); c.fillStyle = hr; c.beginPath(); c.arc(a[0], a[1], m * .175, 0, 7); c.fill(); a = pt([hd[0] + .045, hd[1] - .025]); c.fillStyle = skin; c.beginPath(); c.arc(a[0], a[1], m * .135, 0, 7); c.fill(); a = pt([hd[0] + .115, hd[1] - .01]); c.fillStyle = '#1b1b1b'; c.beginPath(); c.arc(a[0], a[1], m * .02, 0, 7); c.fill();
   arm([A[4], A[5]], skin, col);
-  if (oshi && p.id === oshi) { a = pt([hd[0], hd[1] + .34]); const u = Math.max(5, m * .13); c.fillStyle = '#ffd43b'; c.strokeStyle = '#0b3b4a'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(a[0] - u, a[1] - u); c.lineTo(a[0] + u, a[1] - u); c.lineTo(a[0], a[1] + u * .5); c.closePath(); c.fill(); c.stroke(); } // 推しの目印
 }
 function ball(x, y, z, r) {
   const g = S(x, y), q = S(x, y, z), s = Math.max(4.5, k * .21); c.fillStyle = '#3a120466'; c.beginPath(); c.ellipse(g[0], g[1], s, s * .4, 0, 0, 7); c.fill();
@@ -155,7 +154,7 @@ let seen = 0;
 function mark() { const lim = anim && anim.done ? at + 1 : at; seen = Math.max(seen, lim); if (shown !== sure()) { flow(); $('seek').value = at; ctl(); } document.querySelectorAll('#flow rect').forEach((q, i) => { const r = D.r[i], z = i < seen, d = z ? r.s[0] - r.s[1] : 0, h = z ? Math.max(3, Math.min(19, Math.abs(d) * 2)) : 6; q.setAttribute('y', z ? d >= 0 ? 20 - h : 20 : 17); q.setAttribute('height', h); q.setAttribute('class', (z ? d > 0 ? 'a' : d < 0 ? 'b' : 'e' : HL.has(i) ? 'h' : '') + (i === at ? ' now' : '')); }); }
 function side() { // 今コートにいる選手と、ここまでの得点。直近の経過
   const i = Math.min(at, D.r.length - 1), upto = anim && anim.done || at >= D.r.length ? i + 1 : i, pt = {}; D.r.slice(0, upto).forEach(r => { const s = r.t[r.t.length - 1], k = r.k[s.d][s.b], h = r.t.slice().reverse().find(x => x.a === 'spike'); let id = null; if (r.m === 'block' || r.m === 'ace') { const q = r.m === 'ace' ? r.t[0] : s; id = q.d + '-' + r.k[q.d][q.b]; } else if (h && h.d === r.w && r.m !== 'attErr' && r.m !== 'serveErr') id = h.d + '-' + r.k[h.d][h.b]; if (id) pt[id] = (pt[id] || 0) + 1; });
-  const k = D.r[i].k; $('crew').innerHTML = [0, 1].map(d => `<div><h3><i class="sw s" style="background:${M.t[d].col}"></i>${esc(M.t[d].short)}</h3><ul>${[...new Set(k[d])].map(j => { const p = M.t[d].p[j], v = pt[d + '-' + j]; return `<li><span class="num">${p.n}</span><span>${esc(p.name)}${oshi && p.id === oshi ? ' ★' : ''}<small>${RN[p.role]}、${p.h}cm</small></span><b class="num">${v ? v + '点' : ''}</b></li>`; }).join('')}</ul></div>`).join('');
+  const k = D.r[i].k; $('crew').innerHTML = [0, 1].map(d => `<div><h3><i class="sw s" style="background:${M.t[d].col}"></i>${esc(M.t[d].short)}</h3><ul>${[...new Set(k[d])].map(j => { const p = M.t[d].p[j], v = pt[d + '-' + j]; return `<li><span class="num">${p.n}</span><span>${esc(p.name)}<small>${RN[p.role]}、${p.h}cm</small></span><b class="num">${v ? v + '点' : ''}</b></li>`; }).join('')}</ul></div>`).join('');
   $('log').innerHTML = D.r.slice(Math.max(0, upto - 6), upto).reverse().map(r => `<li><span class="num">${r.s.join('–')}</span><span>${esc(r.y)}</span></li>`).join('') || '<li><span></span><span>再生すると、ここに経過が出ます。</span></li>';
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; const a = b.dataset.a;

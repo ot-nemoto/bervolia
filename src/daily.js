@@ -1,6 +1,6 @@
 // 使い方: node src/daily.js [YYYY-MM-DD]  … 前回の翌日から指定日(省略時は日本時間の今日)まで、1日ずつ進めて保存する。
 // 今日の分が終わっていれば何もしない。実行が飛んだ日は、まとめて追いつく(最大 MAX 日)。
-const fs = require('fs'), path = require('path'), { C, VB } = require('./game.js'), { create, run, next, table, birthday } = require('./day.js'), A = require('./manager.js'), L8 = require('./league.js');
+const fs = require('fs'), path = require('path'), { C, VB } = require('./game.js'), { create, run, next, table, birthday } = require('./day.js'), A = require('./manager.js'), L8 = require('./league.js'), NM = require('./names.js');
 const ROOT = process.env.SHIOMI_DIR || path.join(__dirname, '..'), STATE = path.join(ROOT, 'data/state.json'), OUT = path.join(ROOT, 'site/data'), RPD = path.join(OUT, 'replays'), KEEP = 365, MAX = 14, DAY = 864e5;
 const jst = () => new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10), plus = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * DAY).toISOString().slice(0, 10);
 const read = (f, z) => fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : z;
@@ -30,9 +30,11 @@ function summary(W, index) { // 今のチーム
 function baseline(W) { for (const [id, { p, club }] of L8.world(W.G)) { const f = path.join(OUT, 'players', id + '.json'); if (!fs.existsSync(f)) write(f, { id, name: p.name, role: p.role, log: [[W.no, W.last, r1(C.ovr(p)), ...C.SK.map(k => r1(p[k]))]], ev: [], club }); } }
 // 観戦できる日。ページに載せるのは直近 KEEP 日分で、それより古い記録は R2 にだけ残る
 function replays() { if (!fs.existsSync(RPD)) return []; const L = [...new Set(fs.readdirSync(RPD).filter(f => f.endsWith('.gz')).map(f => f.slice(0, 10)))].sort(), old = new Set(L.slice(0, -KEEP)); for (const f of fs.readdirSync(RPD)) if (old.has(f.slice(0, 10))) fs.unlinkSync(path.join(RPD, f)); return L.slice(-KEEP); }
+// 古い名前のデータを、今の名前に直す。W.named は、直した日(初めから今の名前なら '')。先にページのデータを直すので、途中で止まってもやり直せる
+function names(W) { if (W.named === undefined) { NM.pages(OUT); W = JSON.parse(NM.rename(JSON.stringify(W))); W.named = W.last; } if (W.named) NM.replays(RPD, W.named); return W; }
 function main(until = jst()) {
   if (!/^\d{4}-\d\d-\d\d$/.test(until)) throw Error('日付は YYYY-MM-DD で指定してください');
-  let W = read(STATE, null); const index = read(path.join(OUT, 'index.json'), { days: [] }); let d = W && W.last ? plus(W.last, 1) : until, n = 0; if (!W) W = create(process.env.SHIOMI_SEED || 'shiomi');
+  let W = read(STATE, null); if (W) W = names(W); const index = read(path.join(OUT, 'index.json'), { days: [] }); let d = W && W.last ? plus(W.last, 1) : until, n = 0; if (!W) W = { ...create(process.env.SHIOMI_SEED || 'shiomi'), named: '' };
   C.E = true; L8.ensure(W); if (W.last) baseline(W); if (d > until) console.log(`${W.last} まで進んでいます。今日の分は終わっています。`);
   for (; d <= until && n < MAX; d = plus(d, 1), n++) { const day = run(W, d); publish(W, day, index); console.log(`${d} ${day.no}日目 ${day.head}`); }
   index.rp = replays(); summary(W, index); write(path.join(OUT, 'index.json'), index); write(path.join(OUT, 'league.json'), L8.summary(W)); write(STATE, W); return n;
