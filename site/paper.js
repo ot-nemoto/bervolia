@@ -22,7 +22,7 @@ function sheet(d) {
 const team = n => { const t = LG.teams.find(t => t.name === n); return t ? `<button class="name" data-go="t/${t.id}">${esc(n)}</button>` : esc(n); };
 const table = d => `<table><thead><tr><th>順</th><th>チーム</th><th>勝</th><th>敗</th><th>セット差</th></tr></thead><tbody>${d.table.map((t, i) => `<tr><td class="num">${i + 1}</td><td>${team(t.name)}</td><td class="num">${t.w}</td><td class="num">${t.l}</td><td class="num">${t.s > 0 ? '+' : t.s < 0 ? '−' : ''}${Math.abs(t.s)}</td></tr>`).join('')}</tbody></table>`;
 // 大見出しは、文字数に関わらず横幅いっぱいに広げる
-function fit() { const b = $('.sheet .big'), s = b && b.firstElementChild; if (!s) return; const cs = getComputedStyle(b), W = b.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight); b.style.fontSize = '100px'; b.style.fontSize = Math.min(W < 600 ? 92 : 190, Math.floor(100 * W / s.getBoundingClientRect().width)) + 'px'; }
+function fit() { const b = document.querySelector('.sheet .big'), s = b && b.firstElementChild; if (!s) return; const cs = getComputedStyle(b), W = b.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight); b.style.fontSize = '100px'; b.style.fontSize = Math.min(W < 600 ? 92 : 190, Math.floor(100 * W / s.getBoundingClientRect().width)) + 'px'; }
 const photos = e => { if (e.data !== 'photo-ng' || e.origin !== location.origin) return; const f = document.querySelector('.sheet figure'); if (f) f.innerHTML = '<p style="padding:24px 0">この場面の写真は、お使いのブラウザでは表示できませんでした。</p>'; };
 addEventListener('message', photos); addEventListener('resize', fit); if (document.fonts) document.fonts.addEventListener('loadingdone', fit);
 return { sheet, fit };
