@@ -5,8 +5,11 @@
 #   state.sh put … 進んでいれば、控え(snapshots/)を残してから最新を置き換える
 # S3 互換 API のキーは API トークンから作る(Access Key ID はトークンの ID、Secret Access Key は値の SHA-256)
 set -euo pipefail
+# GAME: master(本番)か develop(開発)。R2 の中で <GAME>/ に分けて置く
+case "${GAME:?GAME に master か develop を指定してください}" in master|develop) ;; *) echo "::error::GAME は master か develop です: $GAME"; exit 1 ;; esac
 mode=$1 tmp=${RUNNER_TEMP:-/tmp} bucket=${BUCKET:-bervolia-state}
 api=${CF_API:-https://api.cloudflare.com/client/v4} s3base=${R2_ENDPOINT:-https://$CLOUDFLARE_ACCOUNT_ID.r2.cloudflarestorage.com}/$bucket
+root=$s3base; s3base=$root/$GAME
 mark=$tmp/state-etag before=$tmp/state-before
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -50,11 +53,16 @@ case $mode in
     fi
     [ "$code" = 200 ] || fail "R2 のバケットを使えません" "$code"
     code=$(s3 -H "x-amz-content-sha256: $empty" "$s3base/latest.tar.gz")
+    old=''
+    if [ "$code" = 404 ]; then # 本番と開発に分ける前の最新から引き継ぐ(1回だけ)
+      code=$(s3 -H "x-amz-content-sha256: $empty" "$root/latest.tar.gz"); if [ "$code" = 200 ]; then old=1; fi
+    fi
     if [ "$code" = 200 ]; then
       mv "$work/body" "$work/state.tar.gz"; tar -tzf "$work/state.tar.gz" > /dev/null
       rm -rf data site/data; tar -xzf "$work/state.tar.gz"
       grep -i '^etag:' "$work/head" | head -1 | cut -d' ' -f2- | tr -d '\r' > "$mark"
-      sum > "$before"; echo "R2 から取得しました"; get_replays
+      sum > "$before"; echo "R2 から取得しました"
+      if [ -n "$old" ]; then echo new > "$mark"; : > "$before"; : > "$tmp/state-replays"; echo "分ける前のデータを $GAME に引き継ぎます"; else get_replays; fi
     elif [ "$code" = 404 ] && [ -s data/state.json ]; then
       echo new > "$mark"; : > "$before"; echo "R2 にデータがないので、手元のデータを最初のデータにします"
     elif [ "$code" = 404 ]; then

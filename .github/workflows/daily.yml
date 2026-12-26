@@ -1,26 +1,30 @@
 # 1日進めて結果を保存し、Cloudflare Pages のページを更新する。毎朝、Cloudflare の Worker(cloudflare/scheduler)が workflow_dispatch で動かす。
-# main への変更でも動く。同じ日は二重に進まないので、何度動かしてもよい。
+# 起動したブランチのゲームを進める: master = 本番、develop = 開発。データは R2 の中で別々に持つ。
+# master・develop への変更でも動く。同じ日は二重に進まないので、何度動かしてもよい。
 name: 日報を更新
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [master, develop]
 concurrency:
-  group: daily
+  group: daily-${{ github.ref_name }}
   cancel-in-progress: false
 permissions:
   contents: read
+  pull-requests: read # 版を決めるときに、取り込んだ PR のラベルを読む
 jobs:
   play:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/master' || github.ref == 'refs/heads/develop'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
+      GAME: ${{ github.ref_name }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID }}
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: main
+          ref: ${{ github.ref_name }}
+          fetch-depth: 0 # 版を決めるのに、前のリリース(タグ)からの歴史が要る
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
@@ -35,6 +39,19 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: bash cloudflare/state.sh put
+      # 版を決められなくても(API の一時的な失敗など)、更新は止めない
+      - name: 表示する版を決める
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if [ "$GAME" = develop ]; then
+            version=$(python3 tools/version.py --dev) || version=dev
+          else
+            version=$(python3 tools/version.py) || version=$(git tag --list 'v*' --sort=-v:refname | grep -m 1 -E '^v[0-9]+\.[0-9]+\.[0-9]+$' || echo dev)
+          fi
+          echo "表示する版: $version"
+          printf '{"v":"%s"}\n' "$version" > site/version.json
       - name: Cloudflare Pages に送る
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

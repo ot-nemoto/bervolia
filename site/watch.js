@@ -183,4 +183,5 @@ open().then(x => {
   HL = new Set(val.map((v, i) => [v, i]).sort((a, b) => b[0] - a[0]).slice(0, 20).map(q => q[1])); document.title = `${x.t[0].short}対${x.t[1].short}の観戦`; $('when').textContent = `${+x.d.slice(5, 7)}月${+x.d.slice(8)}日　${x.rkn} 第${x.w}節`; $('bar').hidden = false; $('body').hidden = false; flow(); jump(0, false); size();
   const ro = new ResizeObserver(() => { if (cv.clientWidth !== W) size(); }); ro.observe(cv); if (document.fonts) document.fonts.ready.then(size); requestAnimationFrame(loop);
 }).catch(e => { $('say').textContent = e.message === 'old' ? 'お使いのブラウザでは観戦できません。新しい版に更新してください。' : 'この試合の記録は見つかりませんでした。左上のリンクから日報に戻れます。'; });
+fetch('version.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : { v: 'dev' }).catch(() => ({ v: 'dev' })).then(x => { $('ver').textContent = x.v; });
 }

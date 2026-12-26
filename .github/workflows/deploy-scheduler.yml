@@ -1,8 +1,9 @@
-# 毎朝の実行を動かす Worker を、変更が main に入ったら Cloudflare にデプロイする。Worker の Secret(GITHUB_TOKEN)は変わらない。
+# 毎朝の実行を動かす Worker を、変更が develop に入ったら Cloudflare にデプロイする。Worker の Secret(GITHUB_TOKEN)は変わらない。
+# Worker は1つで、本番と開発の両方を動かす。リリースのたびに古い版へ戻らないよう、master からは出さない。
 name: Workerをデプロイ
 on:
   push:
-    branches: [main]
+    branches: [develop]
     paths:
       - 'cloudflare/scheduler/**'
       - '.github/workflows/deploy-scheduler.yml'
@@ -14,7 +15,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   deploy:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/develop'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:

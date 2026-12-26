@@ -1,0 +1,41 @@
+# master に入ったら(リリース PR をマージしたら)、タグを付けて GitHub の Release を作る。andarigo の release-tag.yml と同じ仕組み。
+# 版は tools/version.py が決める。タグが1つもない最初だけは v0.1.0 にする。リリース PR のマージでない push では何もしない。
+name: リリースを作る
+on:
+  push:
+    branches: [master]
+permissions:
+  contents: read
+concurrency:
+  group: release-tag
+  cancel-in-progress: false
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if [ -z "$(git tag --list 'v*')" ]; then
+            tag=v0.1.0
+          else
+            release=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" --jq '[.[] | select(.base.ref == "master" and .merge_commit_sha == env.GITHUB_SHA)] | length')
+            if [ "$release" = 0 ]; then echo "リリース PR のマージではないので、タグを作りません"; exit 0; fi
+            tag=$(python3 tools/version.py --release)
+          fi
+          existing=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$tag" --jq ".[] | select(.ref == \"refs/tags/$tag\") | .ref")
+          if [ -n "$existing" ] && [ "$(gh api "repos/$GITHUB_REPOSITORY/commits/refs/tags/$tag" --jq .sha)" != "$GITHUB_SHA" ]; then
+            echo "::error::タグ $tag は別のコミットに付いています。リリース PR の本文の「バージョン:」を確かめてください"; exit 1
+          fi
+          if gh release view "$tag" --json tagName > /dev/null 2>&1; then echo "$tag のリリースはすでにあります"; exit 0; fi
+          if [ -n "$existing" ]; then gh release create "$tag" --verify-tag --title "$tag" --generate-notes; else gh release create "$tag" --target "$GITHUB_SHA" --title "$tag" --generate-notes; fi
+          echo "$tag のタグとリリースを作りました"

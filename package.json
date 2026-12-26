@@ -5,7 +5,7 @@
   "description": "毎日1試合ずつ進む女子バレーボールクラブの物語",
   "scripts": {
     "daily": "node src/daily.js",
-    "test": "node test/run.js && npm test --prefix cloudflare/scheduler"
+    "test": "node test/run.js && python3 -B tools/test_version.py && npm test --prefix cloudflare/scheduler"
   },
   "engines": {
     "node": ">=20"

@@ -3,6 +3,22 @@
 女子バレーボールの8チームと選手たちを、ファンとして毎日追いかけるページです。リーグ全体の結果に加えて、「汐見ウェーブス」は監督の判断や選手の日記まで詳しく追えます。
 毎朝6時17分（日本時間）に、Cloudflare の Worker が GitHub Actions を起動します。Actions が1日分（練習、監督の決断、試合、記事）を計算して Cloudflare R2 に保存し、Cloudflare Pages のページを更新します。
 
+## 本番と開発
+| | ブランチ | ページ | 表示する版 |
+|---|---|---|---|
+| 本番 | `master` | https://bervolia.pages.dev/ | 最新のリリース（例: `v0.1.0`） |
+| 開発 | `develop` | https://develop.bervolia.pages.dev/ | 次に出す予定の版（例: `v0.2.0-dev`） |
+
+どちらも毎朝1日進みます。データは別々で、分けた時点までは同じです。それぞれのブランチのプログラムで動くので、開発の変更はリリースするまで本番に入りません。
+
+### リリースする
+1. 作業ブランチを `develop` から切り、`develop` 宛ての PR で取り込む。新しい機能の PR には `enhancement` のラベルを付ける
+2. 開発のページで確かめる
+3. `develop` から `master` への PR を作る。「PRの確認」に、リリースする版が出る
+4. **Create a merge commit** でマージする。本番のページが新しくなり、タグと GitHub の Release が自動で付く（`develop` は消さない）
+
+版はタグ（`vX.Y.Z`）だけで持ち、`tools/version.py` が決めます。前のリリースのあとに取り込んだ PR に `enhancement` が1つでもあれば2つ目の数字を、なければ3つ目の数字を上げます。リリース PR の本文に `バージョン: v1.0.0` と1行書けば、その版になります。
+
 ## Cloudflareの設定（1回だけ）
 トークンの値は、下の設定画面にだけ入れます。ファイルやチャットには書きません。
 
@@ -28,7 +44,7 @@ Actions に朝の「日報を更新」がなければ、Cloudflare の Worker �
 直すまでは、Actions から「日報を更新」を手で動かせます。飛んだ日は、次の実行でまとめて追いつきます（1回に最大14日）。
 
 ## データの保存先
-R2 のバケット `bervolia-state` に、`latest.tar.gz`（最新）と `snapshots/`（1日ごとの控え）を置きます。中身は `data/` と `site/data/` で、Git には入れません。
+R2 のバケット `bervolia-state` の `master/`（本番）と `develop/`（開発）に、それぞれ `latest.tar.gz`（最新）と `snapshots/`（1日ごとの控え）を置きます。中身は `data/` と `site/data/` で、Git には入れません。
 
 前の日に戻すときは、Cloudflare の R2 の画面で、戻したい控えをダウンロードし、名前を `latest.tar.gz` にして上書きします。`latest.tar.gz` がなくなったときは、最初からやり直さないように、更新は止まります。
 
@@ -53,6 +69,7 @@ R2 のバケット `bervolia-state` に、`latest.tar.gz`（最新）と `snapsh
 | `src/daily.js` | 日付の管理と保存 |
 | `src/game.js` | 難しさの調整（ランクごとの強さ、年俸枠） |
 | `cloudflare/` | 毎朝の起動をする Worker、R2 とのやり取り、ページを送る処理 |
+| `tools/version.py` | 版を決める |
 | `site/` | 表示するページ。`site/data/` は自動で作られる |
 | `site/watch.html` | 試合の観戦（`watch.js` が再生、`motion.js` が選手の動き） |
 | `data/state.json` | 世界の状態（R2 から取得する） |

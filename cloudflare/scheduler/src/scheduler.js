@@ -1,6 +1,8 @@
 // 日報の更新(daily.yml)を workflow_dispatch で動かす。GitHub Actions の schedule は開始が遅れるので、Cloudflare の Cron Trigger から動かす。
 // トークンの期限が近いと token-expiry.yml を動かし、「トークンを作り直す」Issue を作らせる(トークンに Issues の権限を持たせないため)。
-export const REF = "main";
+// 動かすゲームのブランチ(本番を先に)と、期限の知らせを動かすブランチ
+export const GAMES = ["master", "develop"];
+export const DEFAULT_REF = "develop";
 export const DAILY = "daily.yml";
 export const EXPIRY = "token-expiry.yml";
 export const WARN_DAYS = 30;
@@ -21,7 +23,7 @@ export function parseExpiration(value) {
 export const daysLeft = (expiration, now) => Math.floor((expiration.getTime() - now.getTime()) / 864e5);
 
 /** ワークフローを動かす。成功したかと、応答に付いたトークンの期限を返す。 */
-async function dispatch(env, workflow, inputs) {
+async function dispatch(env, workflow, ref, inputs) {
   const response = await fetch(`https://api.github.com/repos/${env.REPOSITORY}/actions/workflows/${workflow}/dispatches`, {
     method: "POST",
     headers: {
@@ -31,15 +33,15 @@ async function dispatch(env, workflow, inputs) {
       "User-Agent": "bervolia-scheduler",
       "X-GitHub-Api-Version": "2022-11-28",
     },
-    body: JSON.stringify(inputs ? { ref: REF, inputs } : { ref: REF }),
+    body: JSON.stringify(inputs ? { ref, inputs } : { ref }),
   });
   const expiration = response.headers.get("github-authentication-token-expiration");
   if (response.ok) {
-    console.log(`${workflow} を動かしました`);
+    console.log(`${workflow}(${ref})を動かしました`);
     return { error: null, expiration };
   }
   const text = (await response.text()).replace(/\s+/g, " ").trim().slice(0, 300);
-  const error = new Error(`${workflow} を動かせませんでした: HTTP ${response.status} ${text}`);
+  const error = new Error(`${workflow}(${ref})を動かせませんでした: HTTP ${response.status} ${text}`);
   console.error(error.message);
   return { error, expiration };
 }
@@ -48,19 +50,24 @@ async function dispatch(env, workflow, inputs) {
 export async function run(env, now = new Date()) {
   if (!env.GITHUB_TOKEN) throw new Error("Secret の GITHUB_TOKEN がありません。README の「Cloudflareの設定」を見てください");
   const errors = [];
-  const daily = await dispatch(env, DAILY);
-  if (daily.error) errors.push(daily.error);
+  let expiration = null;
+  // 片方が失敗しても、もう片方は動かす。期限は失敗した応答からも読む
+  for (const ref of GAMES) {
+    const daily = await dispatch(env, DAILY, ref);
+    if (daily.error) errors.push(daily.error);
+    expiration = daily.expiration ?? expiration;
+  }
 
-  const expires = parseExpiration(daily.expiration);
+  const expires = parseExpiration(expiration);
   if (expires) {
     const days = daysLeft(expires, now);
-    console.log(`トークンの期限: ${daily.expiration}(残り ${days} 日)`);
+    console.log(`トークンの期限: ${expiration}(残り ${days} 日)`);
     if (days < WARN_DAYS) {
-      const result = await dispatch(env, EXPIRY, { days: String(days), expires: daily.expiration });
+      const result = await dispatch(env, EXPIRY, DEFAULT_REF, { days: String(days), expires: expiration });
       if (result.error) errors.push(result.error);
     }
-  } else if (daily.expiration) {
-    console.warn(`トークンの期限を読めませんでした: ${daily.expiration}`);
+  } else if (expiration) {
+    console.warn(`トークンの期限を読めませんでした: ${expiration}`);
   }
   if (errors.length) throw new AggregateError(errors, errors.map((e) => e.message).join(" / "));
 }

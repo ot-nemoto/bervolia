@@ -5,3 +5,6 @@ node_modules/
 # データは Cloudflare R2 に置く
 /data/
 /site/data/
+# 表示する版。公開のときに作る
+/site/version.json
+__pycache__/
