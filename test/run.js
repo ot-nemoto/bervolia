@@ -9,6 +9,7 @@ try {
   const I = J(a, 'site/data/index.json'); A.equal(I.days.length, 9); A.equal(I.days[7].kind, 'review'); A.equal(I.days[8].s, 2); for (const p of [...I.squad, ...I.gone]) A.ok(J(a, `site/data/players/${p.id}.json`).log.length); A.ok(!/undefined|NaN/.test(JSON.stringify(I)));
   A.throws(() => day(a, 'x'), /日付/);
   const L = J(a, 'site/data/league.json'), D = J(a, 'site/data/days/2027-01-03.json'), F = L.teams.flatMap(t => t.players); A.equal(L.teams.length, 8); A.equal(new Set(F.map(p => p.id)).size, F.length); A.equal(D.games.length, 4); A.equal(new Set(D.games.flatMap(g => [g.a, g.b])).size, 8, '毎日8チームすべてが1試合ずつ');
+  for (const x of I.days) A.ok(!/総合/.test(JSON.stringify(J(a, `site/data/days/${x.d}.json`))), '総合力の数字は記事に出さない');
   // 紙面: 毎日1枚。4試合すべてが載り、写真の場面はメインの試合の記録の中にある
   for (const x of I.days) { const p = J(a, `site/data/days/${x.d}.json`).paper; A.ok(p.big && p.sub && p.kick && p.lead.length > 2 && p.say.length); A.equal(p.tops.length, 5); if (x.kind === 'match') { A.deepEqual([p.g, ...p.games.map(g => g.g)].sort(), [0, 1, 2, 3]); A.ok(p.photo); } A.ok(!/undefined|NaN|\{\w\}/.test(JSON.stringify(p))); }
   for (const g of D.games) A.equal(g.won[0] > g.won[1], g.sets.filter(s => s[0] > s[1]).length > g.sets.filter(s => s[0] < s[1]).length); A.equal(D.table.reduce((x, t) => x + t.w, 0), 12); for (const p of F) A.ok(J(a, `site/data/players/${p.id}.json`).log.length); A.equal(L.next.length, 4); A.ok(!/undefined|NaN/.test(JSON.stringify(L) + JSON.stringify(D)));

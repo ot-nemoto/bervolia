@@ -50,5 +50,5 @@
   };
   C.leave = (G, L) => L.map(p => { const t = C.settle(G, p); if ((p.sp || p.ms) && t) G.news.push(`見送った${p.ms ? p.ms.name + 'の教え子、' : ''}${p.name}は、${t}に入団しました。いつか対戦する日が来そうです。`); return `${p.name}（${t || '国外や大学へ'}）`; });
   // 見送った選手が初めて先発になったら知らせる
-  C.bloom = G => { const out = []; G.teams.forEach((T, i) => T.p.slice(0, 7).forEach(p => { if (p.pass && !p.star) { p.star = true; const y = G.season + 1 - p.pass; out.push(`${VB.FOES[i].short}：${y <= 1 ? '今季' : y + '年前に'}見送った${p.name}が、総合${ovr(p).toFixed(0)}に成長して来季の先発に`); } })); return out; };
+  C.bloom = G => { const out = []; G.teams.forEach((T, i) => T.p.slice(0, 7).forEach(p => { if (p.pass && !p.star) { p.star = true; const y = G.season + 1 - p.pass; out.push(`${VB.FOES[i].short}：${y <= 1 ? '今季' : y + '年前に'}見送った${p.name}が、大きく成長して来季の先発に`); } })); return out; };
 })(typeof module !== 'undefined' ? require('./club.js') : CLUB, typeof module !== 'undefined' ? require('./engine.js') : VB);
