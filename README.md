@@ -14,11 +14,11 @@
    | Variable か Secret | `CLOUDFLARE_ACCOUNT_ID` | Cloudflare のアカウント ID |
    | Variable（任意） | `CLOUDFLARE_PAGES_PROJECT` | Pages のプロジェクト名。省略すると `bervolia` |
 3. **Actions で「Workerをデプロイ」と「日報を更新」を動かす。** Pages のプロジェクトと R2 のバケット `bervolia-state` は自動で作られ、アドレスは「日報を更新」の Summary に出る
-4. **GitHub のトークンを作る。** Settings → Developer settings → Fine-grained tokens。対象は `bervolia` だけ、権限は「Actions: Read and write」だけ、期限は1年
+4. **GitHub のトークンを作る。** Settings → Developer settings → Fine-grained tokens。対象に `bervolia` を入れ、権限は「Actions: Read and write」だけにする。今は andarigo の Worker と同じトークンを使っている
 5. **Worker に登録する。** Cloudflare の Workers & Pages → `bervolia-scheduler` → Settings → Variables and Secrets で、種類を Secret、名前を `GITHUB_TOKEN` にして 4 の値を入れる
 
 ### トークンを作り直す
-期限まで30日を切ると、Issue で知らせが来ます。GitHub の Fine-grained tokens で Regenerate token を押し、新しい値を上の 5 と同じ場所に入れ直してから、Issue を閉じます。
+期限まで30日を切ると、Issue で知らせが来ます。GitHub の Fine-grained tokens で Regenerate token を押し、新しい値を上の 5 と同じ場所と、andarigo の Worker の両方に入れ直してから、Issue を閉じます。
 
 ### 更新が止まったとき
 Actions に朝の「日報を更新」がなければ、Cloudflare の Worker の Observability でログを見ます。
@@ -28,7 +28,7 @@ Actions に朝の「日報を更新」がなければ、Cloudflare の Worker �
 直すまでは、Actions から「日報を更新」を手で動かせます。飛んだ日は、次の実行でまとめて追いつきます（1回に最大14日）。
 
 ## データの保存先
-R2 のバケット `bervolia-state` に、`latest.tar.gz`（最新）と `snapshots/`（1日ごとの控え）を置きます。中身は `data/` と `site/data/` です。Cloudflare を設定するまでは Git に保存し、設定後の最初の実行で R2 へ引っ越します。
+R2 のバケット `bervolia-state` に、`latest.tar.gz`（最新）と `snapshots/`（1日ごとの控え）を置きます。中身は `data/` と `site/data/` で、Git には入れません。
 
 前の日に戻すときは、Cloudflare の R2 の画面で、戻したい控えをダウンロードし、名前を `latest.tar.gz` にして上書きします。`latest.tar.gz` がなくなったときは、最初からやり直さないように、更新は止まります。
 

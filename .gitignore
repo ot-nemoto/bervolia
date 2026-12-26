@@ -2,3 +2,6 @@ node_modules/
 *.tmp
 .wrangler/
 .dev.vars
+# データは Cloudflare R2 に置く
+/data/
+/site/data/

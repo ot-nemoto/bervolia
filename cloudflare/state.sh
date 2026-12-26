@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ゲームのデータ(data/ と site/data/)を Cloudflare R2 とやり取りする。andarigo の r2-state と同じ考え方。
-#   state.sh get … R2 の最新で手元を置き換える。R2 にまだなく、手元(Git)にデータがあれば、それを引っ越しの元にする
+#   state.sh get … R2 の最新で手元を置き換える。R2 にまだなく、手元にデータがあれば、それを最初のデータにする
 #   state.sh put … 進んでいれば、控え(snapshots/)を残してから最新を置き換える
 # S3 互換 API のキーは API トークンから作る(Access Key ID はトークンの ID、Secret Access Key は値の SHA-256)
 set -euo pipefail
@@ -38,7 +38,7 @@ case $mode in
       grep -i '^etag:' "$work/head" | head -1 | cut -d' ' -f2- | tr -d '\r' > "$mark"
       sum > "$before"; echo "R2 から取得しました"
     elif [ "$code" = 404 ] && [ -s data/state.json ]; then
-      echo new > "$mark"; : > "$before"; echo "R2 にデータがないので、Git のデータを引っ越します"
+      echo new > "$mark"; : > "$before"; echo "R2 にデータがないので、手元のデータを最初のデータにします"
     elif [ "$code" = 404 ]; then
       echo "::error::R2 に latest.tar.gz がありません。最初からやり直さないように止めます。snapshots/ から戻してください"; exit 1
     else fail "R2 から取得できません" "$code"; fi ;;
