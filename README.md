@@ -80,6 +80,7 @@ R2 のバケット `bervolia-state` の `master/`（本番）と `develop/`（�
 | `src/league.js` | ほかの3試合の計算、全チームの成績、移籍とけが、リーグの記事 |
 | `src/replay.js` | 試合の全プレーを観戦用に記録する |
 | `src/daily.js` | 日付の管理と保存 |
+| `src/names.js` | 名前の置き換え。前のひらがなの名前で保存されたデータを、今の名前に直す |
 | `src/game.js` | 難しさの調整（ランクごとの強さ、年俸枠） |
 | `cloudflare/` | 毎朝の起動をする Worker、R2 とのやり取り、ページを送る処理 |
 | `tools/version.py` | 版を決める |

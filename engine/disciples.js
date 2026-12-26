@@ -2,7 +2,7 @@
 ((C, VB) => {
   const R = Math.random, { ri, clamp, skill, ovr } = C, NG = ['nerv', 'moody', 'slow'];
   // ゲーム開始前に引退していたOG。[名前, 役割, 身長, 個性, 得意な能力, チーム(0=汐見, i+1=FOES[i]), 在籍年数, 何年後に教え子が出るか]
-  const ELDER = [['浦野 ともえ', 'OH', 178, 'mood', 'rec', 0, 9, 1], ['磯貝 まつり', 'S', 174, 'brain', 'set', 0, 7, 2], ['鳳 さくや', 'OP', 187, 'back', 'atk', 3, 8, 3]];
+  const ELDER = [['浦野 智恵', 'OH', 178, 'mood', 'rec', 0, 9, 1], ['磯貝 茉莉', 'S', 174, 'brain', 'set', 0, 7, 2], ['鳳 咲耶', 'OP', 187, 'back', 'atk', 3, 8, 3]];
   const init = G => { if (!G.old) G.old = ELDER.map(([name, role, h, t, k, team, yrs, d]) => ({ name, role, h, t, k, team, yrs, due: G.season + d })); };
   // 引退した選手を覚えておく。相手は、先発で実力があったか、汐見と縁のあった選手だけ
   C.remember = (G, p, team, starter) => {
