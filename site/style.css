@@ -1,0 +1,46 @@
+:root{color-scheme:light dark;--bg:light-dark(#fff,#08262e);--ink:light-dark(#0b3b4a,#eaf6f5);--soft:light-dark(#4a6a74,#a5c4c8);--line:light-dark(#cfdfe1,#24505a);--field:light-dark(#e6f3f1,#103842);--teal:#0c6f73;--or:light-dark(#c9481a,#ff9561);--ye:#ffd43b;--mark:light-dark(#0c6f73,#4fc0bb)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.7 "Zen Kaku Gothic New","Hiragino Sans","Yu Gothic",sans-serif;overflow-wrap:anywhere}
+h1,h2,h3,p,ul,ol,dl,dd{margin:0}ul,ol{padding:0;list-style:none}
+h2{font-size:20px;font-weight:900;line-height:1.35;margin-bottom:12px}h3{font-size:16px;font-weight:900;line-height:1.4}
+.num{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:700;font-variant-numeric:tabular-nums}
+.soft{color:var(--soft);font-size:14px}
+button{font:inherit;font-weight:700;color:inherit;cursor:pointer;min-height:44px;border-radius:8px;border:2px solid var(--line);background:var(--bg);padding:6px 14px}
+button:hover:not(:disabled){border-color:var(--ink)}button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var(--or);outline-offset:2px}button:disabled{opacity:.4;cursor:default}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.name{border:0;background:none;padding:0;min-height:0;text-align:left;text-decoration:underline;text-decoration-color:var(--line);text-decoration-thickness:2px;text-underline-offset:4px}
+#top{background:var(--teal);color:#fff;padding:14px max(16px,calc(50vw - 540px))}
+#top h1{font-size:22px;font-weight:900;line-height:1.3}#top p{font-size:14px;color:#d3eceb}
+#nav{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:2px solid var(--line);display:flex;padding:0 max(8px,calc(50vw - 548px))}
+#nav button{flex:1;max-width:140px;border:0;border-radius:0;border-bottom:4px solid transparent;background:none;color:var(--soft);padding:8px 4px}#nav button[aria-current]{color:var(--ink);border-bottom-color:var(--or)}
+main{max-width:1112px;margin:auto;padding:20px 16px 56px;display:grid;gap:32px}
+main:focus{outline:0}
+.day{display:flex;gap:8px;align-items:center;justify-content:space-between}.day b{text-align:center;line-height:1.4}.day small{display:block;font-weight:500;color:var(--soft);font-size:13px}
+.cols{display:grid;gap:32px 40px}@media(min-width:860px){.cols{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}}
+.cols>div{display:grid;gap:32px;align-content:start}
+.head h2{font-size:clamp(26px,5vw,40px);line-height:1.3;margin:0 0 14px;text-wrap:balance}
+.score{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:center;background:#0a4a50;color:#fff;border-radius:10px;padding:14px 18px;margin-bottom:16px;font-weight:900}
+.score>:last-child{text-align:right}.score .num{font-size:52px;line-height:1}.score .w{color:var(--ye)}.score small{display:block;font-weight:500;font-size:13px;color:#bfe0df}
+.lead{display:grid;gap:8px;max-width:42em}
+.say{background:var(--ye);color:#0b3b4a;border-radius:10px;padding:16px 18px}.say p{font-weight:900;font-size:18px;line-height:1.6}.say small{display:block;margin-top:6px;font-size:14px}
+.rows>li{padding:12px 0;border-top:1px solid var(--line)}.rows>li:last-child{border-bottom:1px solid var(--line)}.rows p{font-size:15px}
+.why{color:var(--soft)}.why b{color:var(--ink)}
+.diary li{background:var(--field);border-radius:10px;padding:14px 16px}.diary{display:grid;gap:10px}
+.oshi{border:2px solid var(--or);border-radius:10px;padding:16px 18px}
+.guess{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0 8px}
+table{border-collapse:collapse;width:100%;font-size:15px}th,td{padding:8px 6px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}th{font-size:13px;color:var(--soft);font-weight:700}
+th:first-child,td:first-child,.l{text-align:left!important}td.wrap{white-space:normal}tr.me{background:var(--field);font-weight:900}.scroll{overflow-x:auto}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,310px),1fr));gap:10px}
+.card{display:grid;grid-template-columns:1fr auto 48px;gap:4px 10px;align-items:center;background:var(--field);border-radius:10px;padding:12px 14px}
+.card .num{font-size:30px;line-height:1;text-align:right}.card .num small{display:block;font-size:14px;margin-top:3px}.up{color:var(--or)}
+.star{font-size:22px;line-height:1;padding:0;width:48px;border-color:transparent;background:none}.star[aria-pressed=true]{background:var(--ye);color:#0b3b4a;border-color:var(--ye)}
+.tag{display:inline-block;background:var(--ink);color:var(--bg);border-radius:4px;padding:0 8px;font-size:13px;font-weight:700;margin-right:6px}
+.seg{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}.seg button{padding:4px 12px}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:12px}.facts dt{font-size:13px;color:var(--soft)}.facts dd{font-size:26px;line-height:1.2}
+.bar{height:10px;background:var(--line);border-radius:5px;overflow:hidden;margin:6px 0}.bar i{display:block;height:100%;background:var(--mark)}
+.chart{display:block;width:100%;height:auto;touch-action:pan-y}.chart text{fill:var(--soft);font:500 12px "Zen Kaku Gothic New",sans-serif}.chart .grid{stroke:var(--line);stroke-width:1}.chart .ln{fill:none;stroke:var(--mark);stroke-width:2;stroke-linejoin:round}.chart .dot{fill:var(--mark);stroke:var(--bg);stroke-width:2}.chart .cur[hidden]{display:none}.chart .cur{stroke:var(--soft);stroke-width:1}
+.flows{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px 20px}
+#tip{position:fixed;z-index:5;background:var(--ink);color:var(--bg);border-radius:6px;padding:6px 10px;font-size:14px;line-height:1.4;pointer-events:none;max-width:240px}
+summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}summary::before{content:"＋";margin-right:8px}details[open]>summary::before{content:"－"}
+.time li{display:grid;grid-template-columns:62px 1fr;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:15px}.time .num{color:var(--soft)}
+@media(prefers-reduced-motion:no-preference){button{transition:border-color .15s,background .15s}}

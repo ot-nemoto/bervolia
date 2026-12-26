@@ -1,0 +1,53 @@
+# 毎朝、日本時間6時17分ごろに1日進めて、ページを更新する。手動実行と、main への変更でも動く(同じ日は二重に進まない)。
+name: 日報を更新
+on:
+  schedule:
+    - cron: '17 21 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+concurrency:
+  group: daily
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  play:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm test
+      - run: npm run daily
+      - name: 結果を保存
+        run: |
+          git add data site/data
+          if git diff --cached --quiet; then echo "新しい結果はありません"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "日報を更新 $(TZ=Asia/Tokyo date +%F)"
+          git pull --rebase origin main
+          git push
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+  deploy:
+    needs: play
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.page.outputs.page_url }}
+    steps:
+      - id: page
+        uses: actions/deploy-pages@v5
