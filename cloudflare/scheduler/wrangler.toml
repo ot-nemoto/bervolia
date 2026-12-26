@@ -1,4 +1,4 @@
-# 毎朝の実行を動かす Worker。andarigo の cloudflare/scheduler と同じ作り
+# 毎朝の実行(本番と開発)を動かす Worker。andarigo の cloudflare/scheduler と同じ作り
 name = "bervolia-scheduler"
 main = "src/index.js"
 compatibility_date = "2026-11-01"

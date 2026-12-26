@@ -4,7 +4,7 @@ const CLUB = ((VB) => {
   const SK = ['atk', 'blk', 'srv', 'rec', 'set'];
   const WT = { S: { set: .5, rec: .15, srv: .15, blk: .1, atk: .1 }, OH: { atk: .4, rec: .3, srv: .15, blk: .15 }, MB: { blk: .45, atk: .35, srv: .2 }, OP: { atk: .5, blk: .25, srv: .25 }, L: { rec: .85, set: .15 } };
   // skill: 能力値だけの総合力(成長の計算用) / lift: 身長の上乗せ / ovr: 画面と編成に使う総合力
-  const skill = p => Object.entries(WT[p.role]).reduce((a, [k, w]) => a + p[k] * w, 0), lift = p => Object.entries(WT[p.role]).reduce((a, [k, w]) => a + VB.tall(p, k) * w, 0), ovr = p => skill(p) + lift(p);
+  const skill = p => Object.entries(WT[p.role]).reduce((a, [k, w]) => a + p[k] * w, 0), lift = p => Object.entries(WT[p.role]).reduce((a, [k, w]) => a + VB.tall(p, k) * w, 0), ovr = p => skill(p) + lift(p) - (p.nw || 0) * .4; // nw: 新しい役割に慣れるまでの残り試合数
   const top = p => p.pot > 94 ? p.pot + 8 : 96; // 能力値の上限。限界突破で上限の伸びた選手だけ高くなる
   const grade = v => v >= 82 ? 'S' : v >= 76 ? 'A' : v >= 70 ? 'B' : 'C';
   const gradeOf = p => api.E ? String(Math.round(p.pot + lift(p))) : grade(p.pot + lift(p)); // 将来性も身長込み
@@ -24,7 +24,7 @@ const CLUB = ((VB) => {
   function autoLine(G) { const L = G.line = []; for (const s of [0, 1, 4, 3, 2, 5, 6]) { const c = G.squad.filter(p => !p.out && FIT[s].includes(p.role) && !L.includes(p.n)).sort((a, b) => slotVal(b, s, G) - slotVal(a, s, G))[0]; L[s] = c.n; } G.line = L; }
   function setLine(G, s, n) { if (by(G, n).out || !FIT[s].includes(by(G, n).role)) return false; const o = G.line.indexOf(n); if (o >= 0) { if (!FIT[o].includes(by(G, G.line[s]).role)) return false; G.line[o] = G.line[s]; } G.line[s] = n; return true; }
   const capType = p => p.age >= 26 ? 'vet' : 'young', capText = p => capType(p) === 'vet' ? '経験型：連続失点しても崩れにくい' : '勢い型：連続得点でさらに乗る';
-  const ownTeam = G => ({ ...VB.OWN, guard: co(G, 'guard'), run: co(G, 'run'), tire: co(G, 'tire', 0), p: [...G.line.map(n => by(G, n)), ...G.squad.filter(p => !p.out && !G.line.includes(p.n) && p.role !== 'L')].map(p => ({ ...p, cap: p.n === G.cap ? capType(p) : '' })) });
+  const ownTeam = G => ({ ...VB.OWN, guard: co(G, 'guard'), run: co(G, 'run'), tire: co(G, 'tire', 0), p: [...G.line.map(n => by(G, n)), ...G.squad.filter(p => !p.out && !G.line.includes(p.n) && p.role !== 'L')].map(p => ({ ...p, cap: p.n === G.cap ? capType(p) : '' })).map(raw) }), raw = q => { if (q.nw) { SK.forEach(k => q[k] -= q.nw * .4); delete q.nw; } return q; }; // 慣れの分は、試合の能力から直接引く
   // 離脱(けが hurt / 合宿 camp)。残りで試合ができる場合だけ離脱させる。w: あと何週か
   const canGo = (G, n) => legal(G.squad.filter(p => !p.out && p.n !== n));
   function setOut(G, p, k, w) { if (p.out || !canGo(G, p.n)) return false; p.out = { k, w }; const s = G.line.indexOf(p.n);
@@ -32,7 +32,7 @@ const CLUB = ((VB) => {
   function comeBack(G, p) { if (p.out.k === 'camp') { p[p.out.up] = Math.max(p[p.out.up], Math.min(top(p), p[p.out.up] + 5)); G.news.push(`${p.name}が合宿から戻り、${{ atk: 'スパイク', blk: 'ブロック', srv: 'サーブ', rec: 'レシーブ', set: 'トス' }[p.out.up]}が5上がりました。`); } else G.news.push(p.out.k === 'teach' ? `${p.name}が伝授を終えて、チームに戻りました。` : `${p.name}がけがから復帰しました。`); delete p.out; }
   // 相手は名簿(G.teams)の選手 + 組織力(節が進むほど上がる)。連係は bd に1つだけ持つ
   const rounds = G => G.order.length, org = G => .6 + G.mi * 2 / (rounds(G) - 1) + (G.bo === 3 ? .8 : 0);
-  const foeTeam = (G, i) => { const up = org(G), th = api.E ? api.theme(G)[2] : {}, T = G.teams[i], s = T.p[0].n; return { ...VB.FOES[i], note: api.note(G, i), p: T.p.map(p => { const q = { ...p, f: 0, st: {}, bm: { [s]: p.bd } }; SK.forEach(k => q[k] = Math.min(96 + api.over(G), p[k] + up + (th[k] || 0))); return q; }) }; };
+  const foeTeam = (G, i) => { const up = org(G), th = api.E ? api.theme(G)[2] : {}, T = G.teams[i], s = T.p[0].n; return { ...VB.FOES[i], note: api.note(G, i), p: T.p.map(p => { const q = { ...p, f: 0, st: {}, bm: { [s]: p.bd } }; raw(q); SK.forEach(k => q[k] = Math.min(96 + api.over(G), q[k] + up + (th[k] || 0))); return q; }) }; };
   const foeId = G => G.order[G.mi];
   // エンドレスの高いランクでは、両チームから同じだけ引いて計算する
   const offset = M => { if (api.E) { const L = [...M.t[0].p.slice(0, 7), ...M.t[1].p.slice(0, 7)]; M.off = Math.max(0, L.reduce((a, p) => a + ovr(p), 0) / 14 - 74); } };
@@ -63,7 +63,7 @@ const CLUB = ((VB) => {
     const K = KIND[kind], used = [...G.squad, ...G.cand, ...(G.fa || []), ...(G.teams || []).flatMap(t => t.p), ...(G.hall || []), ...(G.alum || []), ...(G.old || [])].map(p => p.name), X = api.over(G), tgt = at ? at.o : ri(...K.o) + (api.E ? Math.round(Math.max(-2, api.lv(G) * .8)) : 0); let name; do name = pick(SEI) + ' ' + pick(MEI); while (used.includes(name));
     const p = { n: 0, name, role, h: ri(...HT[role]), f: 0, st: {}, c: 0, age: at ? at.age : ri(...K.age) };
     SK.forEach(k => p[k] = WT[role][k] ? tgt + ri(-8, 8) : ri(25, 42)); const d = tgt - skill(p); Object.keys(WT[role]).forEach(k => p[k] = clamp(Math.round(p[k] + d), 25, 94 + X));
-    p.pot = Math.min(94 + X, Math.round(skill(p) + (at ? at.up : ri(...K.up)))); p.tr = [rollTrait(role)]; if (G.eq) { api.deal(G, p, { young: .85, univ: 1, pro: 1.3 }[kind]); p.pot = Math.round(skill(p) + (at ? at.up : ri(...{ young: [12, 26], univ: [7, 16], pro: [3, 8] }[kind]))); } p.fo = recommend(p); return p;
+    p.pot = Math.min(94 + X, Math.round(skill(p) + (at ? at.up : ri(...K.up)))); p.tr = [rollTrait(role)]; if (G.eq) { if (api.mold) { api.mold(G, p, kind, role); p.tr = [rollTrait(role)]; } else api.deal(G, p, { young: .85, univ: 1, pro: 1.3 }[kind]); p.pot = Math.round(skill(p) + (at ? at.up : ri(...{ young: [12, 26], univ: [7, 16], pro: [3, 8] }[kind]))); } p.fo = recommend(p); return p;
   }
   // 監督タイプの係数(coach.js)。未選択なら標準値
   const co = (G, k, d = 1) => { const c = api.CO && api.CO[G.co]; return c && c[k] !== undefined ? c[k] : d; };
@@ -90,7 +90,7 @@ const CLUB = ((VB) => {
   function inspect(G, id) { const p = G.cand.find(x => x.id === id); if (!p || p.lv > 1 || G.pt < 5) return false; G.pt -= 5; p.lv++; return true; }
   const MAX = 14;
   function sign(G, id) { const p = G.cand.find(x => x.id === id); if (!p || block(G, p.fee, salary(p))) return null; G.pt -= p.fee; G.cand = G.cand.filter(x => x !== p); join(G, p); return p; }
-  function join(G, p) { let n = 3; while (by(G, n)) n++; const q = { ...p, n, f: 0, c: 0, mo: 0, st: {}, bm: {}, since: G.season, sal: salary(p) }; ['id', 'kind', 'lv', 'left', 'off', 'fee', 'bd', 'ex', 'pl', 'out', 'xp', 'pass', 'star', 'hurt', 'heir', 'yr', 'ypt', 'bx'].forEach(k => delete q[k]); q.fo = recommend(q); G.squad.push(q); return q; }
+  function join(G, p) { let n = 3; while (by(G, n)) n++; const q = { ...p, n, f: 0, c: 0, mo: 0, st: {}, bm: {}, since: G.season, sal: salary(p) }; ['id', 'kind', 'lv', 'left', 'off', 'fee', 'bd', 'ex', 'pl', 'out', 'xp', 'pass', 'star', 'hurt', 'heir', 'yr', 'ypt', 'bx', 'raw', 'seen'].forEach(k => delete q[k]); q.fo = recommend(q); G.squad.push(q); return q; }
   const legal = S => { const c = r => S.filter(p => r.includes(p.role)).length; return c(['S']) >= 1 && c(['MB']) >= 2 && c(['L']) >= 1 && c(['OH', 'OP']) >= 3; };
   // 先発に欠けや役割違いがあれば組み直す(背番号は新入団選手に再利用されるため、役割も確かめる)
   const fixLine = G => { if (!G.line.every((n, s) => { const p = by(G, n); return p && !p.out && FIT[s].includes(p.role); })) autoLine(G); };
