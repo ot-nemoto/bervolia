@@ -1,5 +1,5 @@
 // 1日を進める。W: 保存する世界の状態 { G, coach, pol, ... }。戻り値: その日の記事のデータ
-const { VB, C } = require('./game.js'), { seed, next: next1 } = require('./random.js'), A = require('./manager.js'), W8 = require('./writer.js'), L8 = require('./league.js'), RL = require('./roles.js'), CL = require('./clubs.js');
+const { VB, C } = require('./game.js'), { seed, next: next1 } = require('./random.js'), A = require('./manager.js'), W8 = require('./writer.js'), L8 = require('./league.js'), RL = require('./roles.js'), CL = require('./clubs.js'), PP = require('./paper.js');
 const r1 = v => Math.round(v * 10) / 10, word = s => C.word(s).replace(/(\d+)週間/g, '$1日間').replace(/今週/g, '今日').replace(/来週/g, '明日').replace(/毎週/g, '毎日').replace(/週に/g, '日に').replace(/「試合準備」で忘れずに先発に入れましょう。/, '');
 // 誕生日(MM-DD)。選手の番号から決まり、変わらない
 const birthday = pid => { let h = 7; for (const c of pid + '誕生') h = (h * 33 + c.charCodeAt(0)) >>> 0; return new Date(Date.UTC(2027, 0, 1 + (Math.imul(h, 2654435761) >>> 0) % 365)).toISOString().slice(5, 10); };
@@ -17,7 +17,7 @@ const table = G => C.table(G).map(t => ({ name: t.name, w: t.w, l: t.l, s: t.s, 
 
 function run(W, date) {
   const G = W.G; C.E = true; if (W.last && date <= W.last) throw Error(`${date} はもう終わっています`); seed(`${W.seed}:${date}`); W.no++; W.last = date;
-  L8.ensure(W); const was = L8.where(G), day = G.phase === 'season' ? review(W, date) : match(W, date); ids(W); L8.ensure(W); L8.moves(W, was, day); return day;
+  L8.ensure(W); const was = L8.where(G), day = G.phase === 'season' ? review(W, date) : match(W, date); ids(W); L8.ensure(W); L8.moves(W, was, day); day.paper = PP.make(W, day); return day;
 }
 
 /* ---------- 試合の日 ---------- */
@@ -53,8 +53,8 @@ function match(W, date) {
   if (E) art.lead.push(`これで第${s}期の全7試合が終了。汐見は${E.rank}位で、${E.mv > 0 ? `${C.rankName(G.rk)}への昇格を決めた` : E.mv < 0 ? `${C.rankName(G.rk)}への降格が決まった` : `来期も${C.rankName(G.rk)}で戦う`}。`); if (E && E.mv > 0) art.head = `${C.rankName(G.rk)}昇格決定！ ` + art.head;
   // チームごとの日報
   const nx = E ? [] : L8.pairs(G), side = (id, x) => x[0] === id ? x[1] : x[1] === id ? x[0] : null, clubs = CL.match(W, { ...lg, was: ranks0, now: ranks1, note, no: W.no, w, rkn: C.rankName(rk), streak: i => runs[i], next: i => nx.reduce((a, x) => a === null ? side(i, x) : a, null), name: id => (folk.get(id) || { p: {} }).p.name, role: id => (folk.get(id) || { p: {} }).p.role, club: i => [...folk].filter(([, x]) => x.club === i).map(([id]) => id) });
-  const dia = diaries(W, note, win, line); Object.assign(clubs[0], { head: art.head, lead: art.lead, diary: dia });
-  return { d: date, no: W.no, kind: 'match', clubs, s, w, rk, rkn: C.rankName(rk), theme: C.THEME[(rk - 1) % C.THEME.length][0], head: art.head, lead: art.lead, opp, win, sets, won, flow, live, best, foe, stats, rank, streak, table: tb,
+  const dia = diaries(W, note, win, line); Object.assign(clubs[0], { head: art.head, diary: dia });
+  return { d: date, no: W.no, kind: 'match', clubs, was: ranks0, runs, s, w, rk, rkn: C.rankName(rk), theme: C.THEME[(rk - 1) % C.THEME.length][0], head: art.head, lead: art.lead, opp, win, sets, won, flow, live, best, foe, stats, rank, streak, table: tb,
     coach: { name: co.name, n: A.TYPE[co.type].n, say: W8.coachSays(co.type, win, W.words, W.no) }, pol: { n: pol.n, goalText: pol.goalText }, decide: decide.map(tidy), diary: dia, growth: growth.slice(0, 5), rest: pr.rest, news: [...news, ...extra].map(word), note, next: E ? null : next(G), mv: E ? E.mv : 0, ...lg };
 }
 const tidy = d => ({ k: d.k, h: word(d.h), t: word(d.t || ''), why: word(d.why || ''), who: d.who || [] });
