@@ -60,6 +60,11 @@ try {
     // 毎日少しずつ伸びていたころのデータから続けられる
     const { create, run } = require('../src/day.js'), W = create('old'), G = W.G; delete W.bg; W.coach.type = G.co = 'dev'; W.pol.id = 'young'; G.squad[0].tr = ['hard']; G.squad[1].tr = ['late', 'mood']; G.teams[0].p[0].tr = ['late']; G.squad[2].atk = 101.5; Object.assign(G.squad[3], { bx: 3, lb: 2, fo: 'atk' }); G.riv = { a: 1, b: 4, left: 2 }; G.gain = {}; G.ev = { id: 'camp', a: G.squad[4].n, b: 0, res: '' }; const q = G.squad[2], name = W.coach.name;
     for (let i = 1; i < 10; i++) run(W, `2027-01-0${i}`); A.equal(W.coach.name, name); A.ok(!/"(hard|late|dev|young|camp)"/.test(JSON.stringify([W.coach, G, W.pol]))); A.equal(q.atk - (q.bg || []).reduce((a, [k, n]) => a + (k === 'atk' ? n : 0), 0), 101.5, '今までに伸びた分は残る'); }
+  // 今日の分が終わった後に新しい版が届いても、更新は止まらず、データはその日のうちに直る
+  { const o = tmp(), f = o + '/data/state.json', read = () => fs.readFileSync(f, 'utf8'), sk = W => [W.G.squad, ...W.G.teams.map(T => T.p)].flat().map(p => [p.pid, p.atk, p.blk, p.srv, p.rec, p.set]); try {
+    day(o, '2027-01-01'); const W = JSON.parse(read()); delete W.bg; W.coach.type = W.G.co = 'dev'; W.pol.id = 'young'; W.G.squad[0].tr = ['hard']; W.G.teams[0].p[0].tr = ['late']; fs.writeFileSync(f, JSON.stringify(W));
+    A.match(day(o, '2027-01-01'), /終わっています/); const s = read(), X = JSON.parse(s), I = J(o, 'site/data/index.json'); A.equal(X.bg, 1); A.equal(X.last, '2027-01-01'); A.deepEqual(sk(X), sk(W)); A.equal(I.coach.name, W.coach.name); A.equal(I.coach.n, '情熱型'); A.ok(!/"(hard|late|dev|young)"/.test(JSON.stringify([X.coach, X.G, X.pol])));
+    day(o, '2027-01-01'); A.equal(read(), s); day(o, '2027-01-02'); A.equal(J(o, 'site/data/index.json').last, '2027-01-02'); } finally { fs.rmSync(o, { recursive: true }); } }
   const real = path.join(__dirname, '../data/state.json'); if (fs.existsSync(real)) { const W = JSON.parse(fs.readFileSync(real)); require('../src/day.js').run(W, '2099-01-01'); } // 本物の続きも計算できるか(保存しない)
   console.log('すべて通りました');
 } finally { fs.rmSync(a, { recursive: true }); fs.rmSync(b, { recursive: true }); fs.rmSync(c, { recursive: true }); fs.rmSync(e, { recursive: true }); }

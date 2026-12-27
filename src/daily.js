@@ -1,6 +1,6 @@
 // 使い方: node src/daily.js [YYYY-MM-DD]  … 前回の翌日から指定日(省略時は日本時間の今日)まで、1日ずつ進めて保存する。
 // 今日の分が終わっていれば何もしない。実行が飛んだ日は、まとめて追いつく(最大 MAX 日)。
-const fs = require('fs'), path = require('path'), { C, VB } = require('./game.js'), { create, run, next, table, birthday } = require('./day.js'), A = require('./manager.js'), L8 = require('./league.js'), NM = require('./names.js'), { mix } = require('./people.js');
+const fs = require('fs'), path = require('path'), { C, VB } = require('./game.js'), { create, run, next, table, birthday } = require('./day.js'), A = require('./manager.js'), L8 = require('./league.js'), NM = require('./names.js'), { mix } = require('./people.js'), { migrate } = require('./tokusei.js'), { seed } = require('./random.js');
 const ROOT = process.env.SHIOMI_DIR || path.join(__dirname, '..'), STATE = path.join(ROOT, 'data/state.json'), OUT = path.join(ROOT, 'site/data'), RPD = path.join(OUT, 'replays'), KEEP = 365, MAX = 14, DAY = 864e5;
 const jst = () => new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10), plus = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * DAY).toISOString().slice(0, 10);
 const read = (f, z) => fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : z;
@@ -40,7 +40,8 @@ function names(W) {
 function main(until = jst()) {
   if (!/^\d{4}-\d\d-\d\d$/.test(until)) throw Error('日付は YYYY-MM-DD で指定してください');
   let W = read(STATE, null); if (W) W = names(W); const index = read(path.join(OUT, 'index.json'), { days: [] }); let d = W && W.last ? plus(W.last, 1) : until, n = 0; if (!W) W = { ...create(process.env.SHIOMI_SEED || 'shiomi'), named: '' };
-  C.E = true; L8.ensure(W); if (W.last) baseline(W); if (d > until) console.log(`${W.last} まで進んでいます。今日の分は終わっています。`);
+  // 前の版のデータを直す。今日の分が終わっていて、次の日に進まないときも要る
+  C.E = true; seed(`${W.seed}:特性`); migrate(W, A); L8.ensure(W); if (W.last) baseline(W); if (d > until) console.log(`${W.last} まで進んでいます。今日の分は終わっています。`);
   for (; d <= until && n < MAX; d = plus(d, 1), n++) { const day = run(W, d); publish(W, day, index); console.log(`${d} ${day.no}日目 ${day.head}`); }
   index.rp = replays(); summary(W, index); write(path.join(OUT, 'index.json'), index); write(path.join(OUT, 'league.json'), L8.summary(W)); write(STATE, W); return n;
 }
