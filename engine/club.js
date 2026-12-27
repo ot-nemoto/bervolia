@@ -55,13 +55,11 @@ const CLUB = ((VB) => {
   }
 
   /* スカウト */
-  const SEI = '相沢 有村 石黒 上原 江口 大西 片桐 川瀬 北川 倉田 桑原 小松 坂井 沢口 椎名 杉本 瀬戸 高見 千葉 津田 長峰 西野 野口 浜田 平野 福永 星川 牧野 松岡 水谷 宮原 村瀬 望月 矢野 吉岡 和田'.split(' ');
-  const MEI = '葵 茜 彩葉 七海 絵麻 香澄 栞奈 希子 琴音 咲希 紗也香 雫 鈴 千里 紬 奈緒 渚 乃々花 遥 光莉 風花 穂乃花 真琴 愛美 美月 実里 芽依 桃香 柚葉 莉央 莉子 玲奈 和花'.split(' ');
   const KIND = { young: { n: '高校生', d: '18歳。今は未熟だが大きく伸びる', age: [18, 18], o: [45, 56], up: [14, 34], cost: 10 }, univ: { n: '大学・社会人', d: '21〜24歳。ほどよい実力と伸びしろ', age: [21, 24], o: [56, 66], up: [4, 18], cost: 10 }, pro: { n: '即戦力', d: '26〜31歳。すぐ活躍するが高額', age: [26, 31], o: [67, 77], up: [0, 4], cost: 15 } };
   const HT = { S: [166, 180], OH: [170, 185], MB: [178, 192], OP: [174, 188], L: [155, 168] };
   function make(G, kind, role, at) { // at: {o:能力の目標, age, up} で細かく指定
-    const K = KIND[kind], used = [...G.squad, ...G.cand, ...(G.fa || []), ...(G.teams || []).flatMap(t => t.p), ...(G.hall || []), ...(G.alum || []), ...(G.old || [])].map(p => p.name), X = api.over(G), tgt = at ? at.o : ri(...K.o) + (api.E ? Math.round(Math.max(-2, api.lv(G) * .8)) : 0); let name; do name = pick(SEI) + ' ' + pick(MEI); while (used.includes(name));
-    const p = { n: 0, name, role, h: ri(...HT[role]), f: 0, st: {}, c: 0, age: at ? at.age : ri(...K.age) };
+    const K = KIND[kind], used = [...G.squad, ...G.cand, ...(G.fa || []), ...(G.teams || []).flatMap(t => t.p), ...(G.hall || []), ...(G.alum || []), ...(G.old || [])].map(p => p.name), X = api.over(G), tgt = at ? at.o : ri(...K.o) + (api.E ? Math.round(Math.max(-2, api.lv(G) * .8)) : 0); who = api.naming(G, api.hiring, used); // naming と room(外国人枠)は src/people.js が入れる
+    const p = { n: 0, ...who, role, h: ri(...HT[role]), f: 0, st: {}, c: 0, age: at ? at.age : ri(...K.age) };
     SK.forEach(k => p[k] = WT[role][k] ? tgt + ri(-8, 8) : ri(25, 42)); const d = tgt - skill(p); Object.keys(WT[role]).forEach(k => p[k] = clamp(Math.round(p[k] + d), 25, 94 + X));
     p.pot = Math.min(94 + X, Math.round(skill(p) + (at ? at.up : ri(...K.up)))); p.tr = [rollTrait(role)]; if (G.eq) { if (api.mold) { api.mold(G, p, kind, role); p.tr = [rollTrait(role)]; } else api.deal(G, p, { young: .85, univ: 1, pro: 1.3 }[kind]); p.pot = Math.round(skill(p) + (at ? at.up : ri(...{ young: [12, 26], univ: [7, 16], pro: [3, 8] }[kind]))); } p.fo = recommend(p); return p;
   }
@@ -89,7 +87,7 @@ const CLUB = ((VB) => {
   const seenPot = p => p.lv === 0 ? '不明' : p.lv === 1 ? (api.E ? Math.round(p.pot + lift(p) + p.off.pot * 6) : grade(p.pot + lift(p) + p.off.pot * 6)) + 'くらい' : gradeOf(p);
   function inspect(G, id) { const p = G.cand.find(x => x.id === id); if (!p || p.lv > 1 || G.pt < 5) return false; G.pt -= 5; p.lv++; return true; }
   const MAX = 14;
-  function sign(G, id) { const p = G.cand.find(x => x.id === id); if (!p || block(G, p.fee, salary(p))) return null; G.pt -= p.fee; G.cand = G.cand.filter(x => x !== p); join(G, p); return p; }
+  function sign(G, id) { const p = G.cand.find(x => x.id === id); if (!p || !api.room(G.squad, p) || block(G, p.fee, salary(p))) return null; G.pt -= p.fee; G.cand = G.cand.filter(x => x !== p); join(G, p); return p; }
   function join(G, p) { let n = 3; while (by(G, n)) n++; const q = { ...p, n, f: 0, c: 0, mo: 0, st: {}, bm: {}, since: G.season, sal: salary(p) }; ['id', 'kind', 'lv', 'left', 'off', 'fee', 'bd', 'ex', 'pl', 'out', 'xp', 'pass', 'star', 'hurt', 'heir', 'yr', 'ypt', 'bx', 'raw', 'seen'].forEach(k => delete q[k]); q.fo = recommend(q); G.squad.push(q); return q; }
   const legal = S => { const c = r => S.filter(p => r.includes(p.role)).length; return c(['S']) >= 1 && c(['MB']) >= 2 && c(['L']) >= 1 && c(['OH', 'OP']) >= 3; };
   // 先発に欠けや役割違いがあれば組み直す(背番号は新入団選手に再利用されるため、役割も確かめる)

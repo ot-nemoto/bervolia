@@ -6,7 +6,7 @@ for (const name of process.argv.slice(2).length ? process.argv.slice(2) : ['a'])
     const J = JSON.parse(JSON.stringify(W)); Object.assign(W, J); const d = run(W, plus('2027-01-01', i)), G = W.G, t = JSON.stringify(d);
     if (/undefined|NaN|null年|\[object/.test(t)) throw Error(`${name} ${d.d} 文章に不正な値: ${t.match(/.{60}(undefined|NaN|\[object).{40}/)}`);
     (t.match(/.{8}(\d歳|年目|シーズン|引退|週間|今週|来週|画面|タブ|ましょう).{8}/g) || []).forEach(x => bad.add(x));
-    const all = [...G.squad, ...G.cand, ...G.fa, ...G.teams.flatMap(T => T.p)]; if (new Set(all.map(p => p.name)).size !== all.length) throw Error('同じ選手が2チームに'); if (G.pt < 0 || !C.legal(G.squad.filter(p => !p.out)) || G.squad.length > 16 || new Set(G.squad.map(p => p.pid)).size !== G.squad.length) throw Error('不整合 ' + d.d);
+    const all = [...G.squad, ...G.cand, ...G.fa, ...G.teams.flatMap(T => T.p)]; if (new Set(all.map(p => p.name)).size !== all.length) throw Error('同じ選手が2チームに'); if ([G.squad, ...G.teams.map(T => T.p)].some(P => P.filter(p => p.nat).length > 2)) throw Error('外国人枠を超えた ' + d.d); if (G.pt < 0 || !C.legal(G.squad.filter(p => !p.out)) || G.squad.length > 16 || new Set(G.squad.map(p => p.pid)).size !== G.squad.length) throw Error('不整合 ' + d.d);
     d.decide.forEach(x => { cnt[x.k] = (cnt[x.k] || 0) + 1; if (!x.why) throw Error('理由なし'); }); d.diary.forEach(x => dia[x.k] = (dia[x.k] || 0) + 1); if (!d.decide.length) none++; sz = [Math.min(sz[0], G.squad.length), Math.max(sz[1], G.squad.length)];
     if (d.kind === 'match') { m++; win += d.win; sets += d.sets.length; d.stats.forEach(x => { ace += x.ace; amax = Math.max(amax, x.ace); }); heads[d.head] = (heads[d.head] || 0) + 1; } else rk.push(d.rk);
   }

@@ -45,7 +45,7 @@
 
   // 見送った候補の行き先。今の力に伸びしろの半分を足した値で、同じ役割の選手と比べる
   C.settle = (G, p) => {
-    const L = G.teams.map((T, i) => { const s = C.worst(G, i, p.role); return { i, s, v: C.promise(p) - C.promise(T.p[s]) + (C.likes(i, p) ? 5 : 0) + (p.ms && p.ms.team === i + 1 ? 8 : 0) + R() * 4 }; }).sort((a, b) => b.v - a.v)[0];
+    const L = G.teams.map((T, i) => { const s = C.worst(G, i, p.role); return { i, s, v: C.promise(p) - C.promise(T.p[s]) + (C.likes(i, p) ? 5 : 0) + (p.ms && p.ms.team === i + 1 ? 8 : 0) + R() * 4 }; }).filter(x => C.room(G.teams[x.i].p, p, G.teams[x.i].p[x.s])).sort((a, b) => b.v - a.v)[0];
     if (!L || (L.v <= 0 && !p.sp && !p.ms)) return ''; const q = { ...p, pass: G.season }; ['kind', 'lv', 'left', 'off'].forEach(k => delete q[k]); C.place(G, L.i, L.s, q); return VB.FOES[L.i].short;
   };
   C.leave = (G, L) => L.map(p => { const t = C.settle(G, p); if ((p.sp || p.ms) && t) G.news.push(`見送った${p.ms ? p.ms.name + 'の教え子、' : ''}${p.name}は、${t}に入団しました。いつか対戦する日が来そうです。`); return `${p.name}（${t || '国外や大学へ'}）`; });
