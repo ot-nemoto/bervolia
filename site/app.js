@@ -134,16 +134,16 @@ async function league(date) {
 const history = () => { const L = I.leagues, pts = [...L.map(x => [x.s, x.rk, `第${x.s}期　${x.rkn}　${x.rank}位`]), [I.s, I.rk, `第${I.s}期　${I.rkn}　進行中`]]; return `<section><h2>クラブの歩み</h2>${L.length ? line(pts, { x: [[pts[0][0], `第${pts[0][0]}期`], [I.s, `第${I.s}期`]], label: `リーグの段階の移り変わり。今は${I.rkn}` }) + '<p class="soft">縦はリーグの段階。1が市民リーグで、上へ行くほど強い相手が待っています。2位以内で昇格、7位以下で降格します。</p>' : '<p>最初の期が終わると、昇格と降格の歩みがグラフになります。</p>'}<dl class="facts" style="margin-top:14px"><div><dt>通算</dt><dd class="num">${I.total[0]}勝${I.total[1]}敗</dd></div>${[['1試合最多得点', 'pt'], ['最多ブロック', 'bk'], ['最多エース', 'ace']].filter(x => I.best[x[1]]).map(([n, k]) => `<div><dt>${n}</dt><dd class="num">${I.best[k].v}</dd><p class="soft">${esc(I.best[k].name)}</p></div>`).join('')}</dl></section>`; };
 
 /* ---------- 切り替え ---------- */
-const TAB = [['', 'リーグ'], ['teams', 'チーム'], ['players', '選手'], ['d', '日報']];
+const TAB = [['', 'リーグ'], ['teams', 'チーム'], ['players', '選手'], ['d', '日報'], ['guide', '手引き']];
 async function show(keep) {
   const [k, a, b] = decodeURIComponent(location.hash.slice(1)).split('/'), tab = { g: '', p: 'players', t: 'teams', s: 'teams', coach: 'teams' }[k] ?? (k || ''); tip.hidden = true;
   $('#nav').innerHTML = TAB.map(([id, n]) => `<button data-go="${id}" ${id === tab ? 'aria-current="page"' : ''}>${n}</button>`).join('');
-  let h; try { h = sealed() && !((/^[gd]$/.test(k) && a && a !== I.last) || (k === 's' && b && b !== I.last)) ? await sealedPage() : await ({ d: () => today(a), s: () => teamDay(a, b), teams, t: () => teamPage(a), players, team: players, p: () => player(a), coach, g: () => league(a) }[k] || (() => league()))(); } catch (e) { h = '<p>この記録は見つかりませんでした。上の「リーグ」から、最新のページに戻れます。</p>'; }
+  let h; try { h = sealed() && k !== 'guide' && !((/^[gd]$/.test(k) && a && a !== I.last) || (k === 's' && b && b !== I.last)) ? await sealedPage() : await ({ d: () => today(a), s: () => teamDay(a, b), teams, t: () => teamPage(a), players, team: players, p: () => player(a), coach, g: () => league(a), guide: () => GUIDE.page({ RN, LG, I, face, nm, esc, ALL }) }[k] || (() => league()))(); } catch (e) { h = '<p>この記録は見つかりませんでした。上の「リーグ」から、最新のページに戻れます。</p>'; }
   $('#main').innerHTML = h; PAPER.fit(); if (!keep) scrollTo(0, 0);
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const s = b.dataset;
-  if (s.art) return openArt(ALL.get(s.art)); if (s.close) return big.close();
+  if (s.art) return openArt(ALL.get(s.art)); if (s.close) return big.close(); if (s.jump) return $('#' + s.jump).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
   if (s.go !== undefined) { if (location.hash.slice(1) === s.go) show(); else location.hash = s.go; }
   else if (s.guess) { guess[plus(I.last, 1)] = s.guess; store.set('guess', guess); show(true).then(() => $(`[data-guess="${s.guess}"]`).focus()); }
   else if (s.view || s.sort || s.stats) { if (s.view) view.m = s.view; if (s.sort) view.k = s.sort; if (s.stats) Object.assign(view, { m: 'st', k: 'pt', team: '', role: '' }); store.set('view', view); if (s.stats) { location.hash = 'players'; return; } show(true).then(() => { const q = s.sort ? $(`[data-sort="${s.sort}"]`) : $(`[data-view="${s.view}"]`); if (q) q.focus(); }); }
