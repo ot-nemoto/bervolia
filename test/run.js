@@ -42,6 +42,9 @@ try {
     A.ok(x > .3 && x < .55, `攻撃寄り 対 役割どおり ${x}`); A.ok(y < .2, `攻撃+50 対 守り+50 ${y}`); A.ok(z > .4 && z < .6, `同じだけ伸ばす ${z}`); }
   // 選手の絵: 対応表にある選手の絵と、背景12枚がすべてある
   { const dir = path.join(__dirname, '../site'), ART = new Function(fs.readFileSync(path.join(dir, 'art.js'), 'utf8') + 'return ART;')(), no = Object.values(ART); A.ok(no.length); A.equal(new Set(no).size, no.length); for (const f of [...no.flatMap(n => [`${n}-b`, `${n}-f`]), ...Array.from({ length: 12 }, (_, i) => `bg${i}`)]) A.ok(fs.existsSync(path.join(dir, 'art', f + '.webp')), f); for (const n of Object.keys(ART)) A.ok(!/\s/.test(n), n); }
+  // 手引き: 値の抜けがなく、総合力の数字を出さず、目次のボタンの行き先がすべてある
+  { const { page } = new Function(fs.readFileSync(path.join(__dirname, '../site/guide.js'), 'utf8') + 'return GUIDE;')(), RN = { S: 'セッター', OH: 'アウトサイド', MB: 'ミドル', OP: 'オポジット', L: 'リベロ' }, ALL = new Map(L.teams.flatMap(t => t.players).map(p => [p.id, p]));
+    const h = page({ RN, LG: L, I, ALL, esc: String, face: p => p.name, nm: id => ALL.get(id).name }); A.ok(!/undefined|NaN|総合/.test(h)); for (const [, id] of h.matchAll(/data-jump="(\w+)"/g)) A.ok(h.includes(`id="${id}"`), id); for (const t of Object.keys(I.trait)) A.ok(h.includes(t), t); A.equal((h.match(/汐見では<br>/g) || []).length, 5); }
   // 役割と成長: 転向しても人数がそろい、相手チームの選手も一人ひとり違う伸び方をする
   { const { create, run } = require('../src/day.js'), { plus } = require('../src/daily.js'), W = create('role'), sum = p => p.atk + p.blk + p.srv + p.rec + p.set, need = { S: 2, OH: 3, MB: 3, OP: 2, L: 1 }; let turns = 0;
     for (let i = 0; i < 80; i++) { const was = new Map(W.G.teams.flatMap(T => T.p.map(p => [p.pid, sum(p)]))), d = run(W, plus('2027-01-01', i)); if (d.kind === 'review') { turns += d.turns.length; for (const t of d.turns) A.notEqual(t.from, t.to); continue; }
