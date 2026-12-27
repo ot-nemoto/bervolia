@@ -91,6 +91,7 @@ const VB = (() => {
   // 身長の効果: 178cmを基準に、1cmごとにスパイク0.3・ブロック0.45
   // 178cmより低い分。小柄な選手は低い球を拾いやすく、疲れにくい(リベロは全員小柄なので対象外)
   const low = p => p.role === 'L' ? 0 : Math.max(0, 178 - p.h), light = p => 1 - Math.min(.2, low(p) * .015);
+  const SPIKE = 4; // 疲れが入ると守りが有利になるので、スパイクの決定率が元と同じになるように足す
   const HT = { atk: .3, blk: .45 }, tall = (p, k) => HT[k] ? (p.h - 178) * HT[k] : k === 'rec' ? low(p) * .2 : 0;
   // 連係(0〜100): 打つ選手の bm[セッターの背番号]。40が標準、速攻は1.5倍効く。データがない選手や、セッター以外が上げた球には影響しない
   const bond = (s, h, lane) => s.role === 'S' && h.bm ? ((h.bm[s.n] || 0) - 40) * .055 * (lane === 'Q' ? 1.5 : 1) : 0;
@@ -168,7 +169,7 @@ const VB = (() => {
         push({ side, by: s, act: 'set', to: W(side, hit[0], hit[1], 2.95), h: lane === 'Q' ? .35 : g === 1 ? 2.1 : lane === 'B' ? 1.3 : 1.5, d: lane === 'Q' ? .5 : g === 1 ? 1.25 : 1, F: { [side]: form(M, side, 'attack', { [s]: sp, [hs]: hit }), [o]: FO }, block: { side: o, s: bl }, lane, g, mb: qf.m,
           say: `${setter.name}のトスは${LANE[lane]}${lane === 'Q' ? '！' : 'へ'}`, term: { L: 'left', Q: 'quick', R: 'right', B: 'back' }[lane] });
         // 打つ
-        const pow = eff(M, side, hp, 'atk') + (eff(M, side, setter, 'set') - 65) * .25 + (has(setter, 'brain') ? [0, -3, 3, 5] : [0, -11, -2, 4])[g] + { L: 0, Q: 5, R: 0, B: -3 }[lane] + bond(setter, hp, lane) + (lane === 'Q' && has(hp, 'quick') ? 7 : lane === 'B' && has(hp, 'back') ? 9 : 0);
+        const pow = SPIKE + eff(M, side, hp, 'atk') + (eff(M, side, setter, 'set') - 65) * .25 + (has(setter, 'brain') ? [0, -3, 3, 5] : [0, -11, -2, 4])[g] + { L: 0, Q: 5, R: 0, B: -3 }[lane] + bond(setter, hp, lane) + (lane === 'Q' && has(hp, 'quick') ? 7 : lane === 'B' && has(hp, 'back') ? 9 : 0);
         const bv = bl.length ? bl.reduce((a, b) => a + eff(M, o, P(o, b), 'blk') + (laneG && has(P(o, b), 'read') ? 9 : 0), 0) / bl.length + (bl.length - 1) * 7 : 40;
         const backs = [oq.l, oq.b, front(M.t[o], 0) ? 3 : 0], dv = backs.reduce((a, b) => a + eff(M, o, P(o, b), 'rec'), 0) / 3;
         const pBlk = bl.length ? clamp(.075 + (bv - pow) / 260 + (laneG ? .04 * (M.t[o].guard || 1) : 0), .015, .3) : 0, pErr = clamp(.075 + (g === 1 ? .035 : 0) + hp.f * .04 - (hp.atk - (M.off || 0) - 65) / 600, .03, .2);

@@ -2,7 +2,7 @@
 (() => {
   const C = typeof module !== 'undefined' ? require('./club.js') : CLUB, V = typeof module !== 'undefined' ? require('./engine.js') : VB;
   const R = Math.random, pick = a => a[R() * a.length | 0];
-  const mo = (p, v) => p.mo = Math.max(-3, Math.min(3, (p.mo || 0) + v)), tire = (p, v) => p.c = Math.max(0, Math.min(1, (p.c || 0) + v));
+  const mo = (p, v) => p.mo = Math.max(-3, Math.min(3, (p.mo || 0) + v)), tire = (p, v) => C.tire(p, v);
   const ok = G => G.squad.filter(p => !p.out), inLine = (G, p) => G.line.includes(p.n), some = (G, f) => pick(ok(G).filter(f));
   const losses = G => { let n = 0; for (let i = G.rounds.length - 1; i >= 0 && !C.wonA(G.rounds[i][0]); i--) n++; return n; };
   const pay = (G, v) => { if (G.pt < v) return false; G.pt -= v; return true; };
@@ -36,8 +36,8 @@
     mentor: { when: G => { const v = some(G, p => p.age >= 27 && p.tr.length), y = some(G, p => p.age <= 22); return v && y ? { a: v.n, b: y.n } : null; }, t: () => 'ベテランの教え', x: (G, a, b) => `${a.name}が、若い${b.name}に助言したいと言っています。`,
       o: (G, a, b) => [['任せる', `${b.name}の調子が上がる。まれに個性「${V.TRAIT[a.tr[0]][0]}」を受け継ぐ`, () => { const t = a.tr[0]; mo(b, 1); if (b.tr.length < 2 && !b.tr.includes(t) && V.fits(b.role).includes(t) && !['nerv', 'moody', 'slow'].includes(t) && !(t === 'clutch' && b.tr.includes('nerv')) && R() < .25) { b.tr.push(t); return `${b.name}は個性「${V.TRAIT[t][0]}」を受け継ぎました！`; } return `実戦的な助言で、${b.name}の表情が明るくなりました。`; }],
         ['それぞれの調整を優先する', '2人の体力が回復する', () => { tire(a, -.3); tire(b, -.3); return '2人とも自分のペースで調整し、体力が回復しました。'; }]] },
-    pain: { when: G => one(some(G, p => (p.c > .2 || p.age >= 29) && C.canGo(G, p.n))), t: () => 'ひざの違和感', x: (G, a) => `${a.name}がひざに違和感を訴えています。本人は「出られます」と言っています。`,
-      o: (G, a) => [['大事を取って休ませる', '今週の試合は欠場。体力は全回復', () => { a.c = 0; C.setOut(G, a, 'hurt', 1); return `${a.name}は今週の試合を休みます。来週には万全で戻れそうです。`; }],
+    pain: { when: G => one(some(G, p => (C.worn(p) > 9 || p.age >= 29) && C.canGo(G, p.n))), t: () => 'ひざの違和感', x: (G, a) => `${a.name}がひざに違和感を訴えています。本人は「出られます」と言っています。`,
+      o: (G, a) => [['大事を取って休ませる', '今週の試合は欠場。体力は全回復', () => { tire(a, -1); C.setOut(G, a, 'hurt', 1); return `${a.name}は今週の試合を休みます。来週には万全で戻れそうです。`; }],
         ['本人の意思を尊重する', '出場できるが、3割ほどの確率でけがをする', () => { if (R() < .3) { C.setOut(G, a, 'hurt', 2); return `練習中に痛みが強くなり、${a.name}は2週間の離脱になりました。`; } mo(a, 1); return `${a.name}の状態は問題なし。信頼されて調子も上がりました。`; }]] },
     birthday: { when: G => one(some(G, () => true)), t: () => '今週は誕生日', x: (G, a) => `${a.name}の誕生日です。チームメートがそわそわしています。`,
       o: (G, a) => [['全員でお祝いする', '本人の調子が大きく上がり、周りも和む', () => { mo(a, 2); const L = ok(G).filter(p => p !== a && R() < .3); L.forEach(p => mo(p, 1)); return `サプライズは大成功。${a.name}${L.length ? `とほか${L.length}人` : ''}の調子が上がりました。`; }, 8], ['ひと言お祝いを伝える', '本人の調子が少し上がる', () => { mo(a, 1); return `${a.name}は照れくさそうに喜んでいました。`; }]] },

@@ -30,8 +30,8 @@
   ];
   C.SPECIAL = SP; const story = p => p.sp ? SP[p.sp - 1][7] : ''; C.story = story;
   function build(G, k) {
-    const [name, role, age, h, a, pot, tr] = SP[k], p = { n: 0, name, role, h, age, f: 0, c: 0, st: {}, sp: k + 1, tr: tr.filter(t => VB.fits(role).includes(t)) };
-    C.SK.forEach((x, i) => p[x] = clamp(a[i] + ri(-2, 2), 18, 94)); if (!p.tr.length) p.tr = ['mood'];
+    const [name, role, age, h, a, pot, tr] = SP[k], p = { n: 0, name, role, h, age, f: 0, st: {}, sp: k + 1, tr: tr.filter(t => VB.fits(role).includes(t)) };
+    C.SK.forEach((x, i) => p[x] = clamp((a[i] || 60) + ri(-2, 2), 18, 94)); if (!p.tr.length) p.tr = ['mood'];
     p.pot = clamp(pot + ri(-7, 4), Math.ceil(skill(p)) + 1, 94); if (G.eq) { const gap = p.pot - skill(p); C.fitSum(G, p); p.pot = Math.round(skill(p) + clamp(gap, 6, 28)); } else if (C.E) { const X = Math.round(Math.max(-2, C.lv(G) * .8)); Object.keys(C.WT[role]).forEach(x => p[x] += X); p.pot += Math.max(0, X); } return p;
   }
   // 1周(エンドレス以外では1シーズン)に2〜3人。どの週に誰が現れるかを決めておく

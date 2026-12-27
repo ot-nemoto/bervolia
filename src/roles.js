@@ -5,7 +5,7 @@ const { C, VB } = require('./game.js'), { next: R, pick } = require('./random.js
 const RO = ['S', 'OH', 'MB', 'OP', 'L'], RN = { S: 'セッター', OH: 'アウトサイド', MB: 'ミドル', OP: 'オポジット', L: 'リベロ' }, SN = { atk: 'スパイク', blk: 'ブロック', srv: 'サーブ', rec: 'レシーブ', set: 'トス' };
 // 転向に踏み切る条件。NEED: どれだけよくなれば替えるか(新監督 / 汐見 / 相手) / LOSS: 好みのために、チームの力をどこまで落としてよいか
 const NEED = [.5, 1, 1.5], LOSS = 2.5;
-const NEW = 8, BACK = 3, MIN = { S: 2, OH: 4, MB: 3, OP: 2, L: 1 }, clamp = C.clamp, avg = L => L.reduce((a, b) => a + b, 0) / L.length, mean = p => avg(C.SK.map(k => p[k]));
+const NEW = 8, BACK = 3, MIN = { S: 2, OH: 4, MB: 3, OP: 2, L: 1 }, clamp = C.clamp, avg = L => L.reduce((a, b) => a + b, 0) / L.length, USE = C.SK.filter(k => k !== 'sta'), mean = p => avg(USE.map(k => p[k])); // USE: 役割の向き不向きに関わる能力
 // 役割 r で使ったときの総合(慣れは含めない)。like: 監督が重視する能力と強さ
 const at = (p, r) => { const q = { ...p, role: r, nw: 0 }; return C.ovr(q); };
 const worth = (p, r, like = {}) => at(p, r) + Object.entries(C.WT[r]).reduce((a, [k, w]) => a + (like[k] || 0) * (p[k] - mean(p)) * w, 0);
@@ -28,7 +28,7 @@ function assign(p, r) { if (p.role === r) return p; p.role = r; if (!VB.fits(r).
 // 理由は、前の役割よりも大事になる能力から説明する。o: 入れ替わる相手。自分は得をしない側なら、相手を生かすためと答える
 const why = (p, r, o) => {
   if (o && at(p, r) - at(p, p.role) < Math.min(0, at(o, p.role) - at(o, r))) return `${o.name}を${RN[p.role]}で使いたい。その代わりを任せられる選手だから`;
-  const [k, v] = C.SK.map(k => [k, (p[k] - mean(p)) * ((C.WT[r][k] || 0) - (C.WT[p.role][k] || 0))]).sort((a, b) => b[1] - a[1])[0], n = `${SN[k]}${Math.round(p[k])}`;
+  const [k, v] = USE.map(k => [k, (p[k] - mean(p)) * ((C.WT[r][k] || 0) - (C.WT[p.role][k] || 0))]).sort((a, b) => b[1] - a[1])[0], n = `${SN[k]}${Math.round(p[k])}`;
   return p[k] < mean(p) ? `苦手な${SN[k]}の出番が少ない${RN[r]}で、持ち味を出してほしい` : p.h >= 184 && k === 'blk' ? `${p.h}cmの高さと${n}を、もっと生かしたい` : `${n}を、${RN[r]}でもっと生かしたい`;
 };
 
@@ -50,7 +50,7 @@ function review(W, own) {
   const G = W.G, s = C.lap(G), out = [], go = (club, m) => m.map((x, i) => why(x[0], x[1], m[1 - i] && m[1 - i][0])).forEach((t, i) => { const [p, r] = m[i], o = m[1 - i], from = change(p, r, s); out.push({ p: p.pid, name: p.name, club, from, to: r, back: p.nw === BACK, why: t, with: o ? o[0].name : '' }); });
   for (let i = 0; i < (own.fresh ? 2 : 1); i++) { const m = plan(G.squad, own.like, s, own.fresh ? NEED[0] : NEED[1], true); if (m) go(0, m); }
   G.squad.forEach(p => p.bm = p.bm || {}); if (out.length) C.autoLine(G);
-  G.teams.forEach((T, i) => { const like = { ...BOSS[i] }, k = pick(C.SK); like[k] = (like[k] || 0) + 1; const m = plan(T.p, like, s, NEED[2], false); if (!m) return; go(i + 1, m); const [a, b] = m.map(x => T.p.indexOf(x[0])); [T.p[a], T.p[b]] = [T.p[b], T.p[a]]; C.tidy(G, i); }); // 並びの前から7人が先発なので、場所も入れ替える
+  G.teams.forEach((T, i) => { const like = { ...BOSS[i] }, k = pick(USE); like[k] = (like[k] || 0) + 1; const m = plan(T.p, like, s, NEED[2], false); if (!m) return; go(i + 1, m); const [a, b] = m.map(x => T.p.indexOf(x[0])); [T.p[a], T.p[b]] = [T.p[b], T.p[a]]; C.tidy(G, i); }); // 並びの前から7人が先発なので、場所も入れ替える
   return out;
 }
 // 試合に出ると早く慣れる

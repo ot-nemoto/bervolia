@@ -13,12 +13,12 @@
 
   /* ---------- 能力の割り振り ---------- */
   // G.eq: 登場する選手の能力の合計が全員同じになるルール。配分は毎回ランダムで、入った後の差は特性でつく
-  const SHAPE = { S: [50, 54, 60, 60, 76], OH: [72, 60, 60, 64, 44], MB: [70, 74, 60, 50, 46], OP: [74, 64, 64, 52, 46], L: [51, 51, 57, 79, 62] }; // 役割ごとの配分の傾向(合計300)
+  const SHAPE = { S: [50, 54, 60, 60, 76, 60], OH: [72, 60, 60, 64, 44, 60], MB: [70, 74, 60, 50, 46, 60], OP: [74, 64, 64, 52, 46, 60], L: [51, 51, 57, 79, 62, 60] }; // 役割ごとの配分の傾向(合計360)
   const sum = p => C.SK.reduce((a, k) => a + p[k], 0), R = Math.random; C.sum = sum;
-  C.total = () => 300;
+  C.total = () => C.SK.length * 60;
   C.fitSum = (G, p) => { // 配分の形を保ったまま、合計を整数でぴったり合わせる
-    const T = C.total(G), hi = Math.max(Math.floor(94), Math.ceil(T / 5) + 10), d = (T - sum(p)) / 5; C.SK.forEach(k => p[k] = clamp(Math.round(p[k] + d), 20, hi));
-    for (let r = T - sum(p), g = 0; r && g < 5000; g++) { const k = C.SK[R() * 5 | 0], s = Math.sign(r); if (p[k] + s >= 20 && p[k] + s <= hi) { p[k] += s; r -= s; } } return p;
+    const T = C.total(G), hi = 94, d = (T - sum(p)) / C.SK.length; C.SK.forEach(k => p[k] = clamp(Math.round(p[k] + d), 20, hi));
+    for (let r = T - sum(p), g = 0; r && g < 5000; g++) { const k = C.SK[R() * C.SK.length | 0], s = Math.sign(r); if (p[k] + s >= 20 && p[k] + s <= hi) { p[k] += s; r -= s; } } return p;
   };
   // tilt: 役割らしさの強さ / up: 監督が重視する能力
   C.deal = (G, p, tilt = 1, up = '') => { C.SK.forEach((k, i) => p[k] = 60 + (SHAPE[p.role][i] - 60) * tilt + (R() + R() + R() - 1.5) * 18 + (k === up ? 6 : 0)); return C.fitSum(G, p); };

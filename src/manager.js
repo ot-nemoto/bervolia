@@ -8,9 +8,9 @@ const avg = L => L.length ? L.reduce((a, b) => a + b, 0) / L.length : 0;
 /* ---------- 監督本人 ---------- */
 const SEI = '相馬 榊 早川 日向 真壁 結城 若林 滝沢 冬木 久我 柏木 御堂'.split(' '), MEI = '恵子 守 博美 明 洋子 司 直美 忍 満 環'.split(' ');
 const TYPE = {
-  tac: { n: '戦術型', d: '相手をよく調べ、弱点を突いて勝つ', like: ['blk', 'srv', 'all'], buy: 1, gap: 5, kind: 'univ', rest: .4 },
-  deal: { n: '交渉型', d: '移籍市場を駆使して、チームを作り替えていく', like: ['atk', 'blk', 'srv'], buy: 2, gap: 3, kind: 'pro', rest: .4 },
-  fire: { n: '情熱型', d: '勢いと気持ちを何より大切にする', like: ['atk', 'srv', 'all'], buy: 2, gap: 5, kind: 'univ', rest: .5 }
+  tac: { n: '戦術型', d: '相手をよく調べ、弱点を突いて勝つ', like: ['blk', 'srv', 'all'], buy: 1, gap: 5, kind: 'univ' },
+  deal: { n: '交渉型', d: '移籍市場を駆使して、チームを作り替えていく', like: ['atk', 'blk', 'srv'], buy: 2, gap: 3, kind: 'pro' },
+  fire: { n: '情熱型', d: '勢いと気持ちを何より大切にする', like: ['atk', 'srv', 'all'], buy: 2, gap: 5, kind: 'univ' }
 };
 const hire = (s, not = '') => { const type = pick(Object.keys(TYPE).filter(t => t !== not)); return { name: `${pick(SEI)} ${pick(MEI)}`, type, trust: 60, from: s }; };
 
@@ -46,11 +46,6 @@ function answer(G, coach) {
   const v = C.view(G); if (!v || v.res) return null; const id = G.ev.id, i0 = (ANSWER[id] || [0, 0, 0])[Object.keys(TYPE).indexOf(coach.type)];
   for (let j = 0; j < v.o.length; j++) { const i = (i0 + j) % v.o.length, o = v.o[i], who = [G.ev.a, G.ev.b].map(n => n && C.by(G, n)).filter(Boolean).map(p => p.pid); if (C.choose(G, i)) { const cap = id === 'captain' && C.by(G, G.cap); return { k: 'event', id, h: cap ? `${cap.name}をキャプテンに指名` : `${v.t}：${o.n}`, t: cap ? C.capText(cap) : `${v.x}${G.ev.res}`, why: (WHY[id] || [])[i] || pick(CREED[coach.type]), who: cap ? [cap.pid] : who }; } }
   return null;
-}
-
-/* ---------- 練習 ---------- */
-function practice(G, coach) { // 疲れのたまった選手を休ませる。能力は上がらない
-  const rest = G.squad.filter(p => (p.c || 0) > TYPE[coach.type].rest); C.train(G, rest.map(p => p.n)); return rest.map(p => p.name);
 }
 
 /* ---------- 編成: 移籍とスカウト ---------- */
@@ -95,12 +90,14 @@ function teach(G) {
 }
 
 /* ---------- 先発 ---------- */
-function lineup(G, prev) {
-  C.autoLine(G); const out = [], line = () => first(G);
+// rested: 前の試合で、疲れのために先発を外した選手。休みと復帰は毎日のようにあるので、休みだけを1件にまとめる
+function lineup(G, prev, rested = []) {
+  C.autoLine(G); const out = [], tired = [], used = new Set(), line = () => first(G);
   if (G.prom && C.by(G, G.prom) && !G.line.includes(G.prom)) { const p = C.by(G, G.prom), s = C.FIT.map((r, i) => i).filter(i => C.FIT[i].includes(p.role)).sort((a, b) => C.ovr(line()[a]) - C.ovr(line()[b]))[0]; C.setLine(G, s, p.n); }
   const now = line(); if (!prev.length) return out;
-  for (const p of now.filter(p => !prev.includes(p.pid))) { const gone = G.squad.find(q => prev.includes(q.pid) && q.role === p.role && !now.includes(q)); const why = p.n === G.prom ? '先発の約束を守った' : gone && gone.out ? `${gone.name}の離脱を受けて` : gone && (gone.c || 0) > .3 ? `疲れの見える${gone.name}を休ませるため` : gone && p.role !== 'S' && C.cond(p) >= 3 && C.cond(p) - C.cond(gone) >= 5 ? `調子の上がっている${p.name}に任せるため` : '力と周りとの息の合い方を見て決めた'; out.push({ k: 'start', h: `${p.name}を先発に起用`, t: gone ? `${gone.name}に代わっての出場。` : '', why, who: [p.pid, ...(gone ? [gone.pid] : [])] }); }
-  return out;
+  for (const p of now.filter(p => !prev.includes(p.pid))) { const gone = G.squad.find(q => prev.includes(q.pid) && q.role === p.role && !now.includes(q) && !used.has(q)); used.add(gone); if (gone && !gone.out && p.n !== G.prom && C.worn(gone) >= 6 && C.worn(gone) - C.worn(p) >= 3) { tired.push([gone, p]); continue; } if (rested.includes(p.pid) && p.n !== G.prom && !(gone && gone.out)) continue; const why = p.n === G.prom ? '先発の約束を守った' : gone && gone.out ? `${gone.name}の離脱を受けて` : gone && p.role !== 'S' && C.cond(p) >= 3 && C.cond(p) - C.cond(gone) >= 5 ? `調子の上がっている${p.name}に任せるため` : '力と周りとの息の合い方を見て決めた'; out.push({ k: 'start', h: `${p.name}を先発に起用`, t: gone ? `${gone.name}に代わっての出場。` : '', why, who: [p.pid, ...(gone ? [gone.pid] : [])] }); }
+  if (tired.length) out.push({ k: 'rest', h: `${tired.map(x => x[0].name).join('、')}を休ませる`, t: `代わりに${tired.map(x => x[1].name).join('、')}が先発する。`, why: '疲れをためず、長いシリーズを戦い抜くため', who: tired.flat().map(p => p.pid) });
+  rested.splice(0, 99, ...tired.map(x => x[0].pid), ...rested.filter(id => !now.some(p => p.pid === id))); return out;
 }
 
 /* ---------- 試合中の采配 ---------- */
@@ -114,4 +111,4 @@ const play = (G, coach, pol) => { const M = G.M; while (!M.over) { if (M.run <= 
 // 転向を考えるときの好み。シリーズの方針と、監督の信念で決まる
 const roleLike = (coach, pol) => { const o = {}, k = POLICY[pol.id].k; for (const x of TYPE[coach.type].like) if (POLICY[x].k) o[x] = .4; if (k) o[k] = (o[k] || 0) + 1; return o; };
 
-module.exports = { GOAL, roleLike, TYPE, POLICY, SN, RN, hire, makePolicy, answer, practice, market, teach, lineup, play, strength };
+module.exports = { GOAL, roleLike, TYPE, POLICY, SN, RN, hire, makePolicy, answer, market, teach, lineup, play, strength };
