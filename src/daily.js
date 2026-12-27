@@ -1,6 +1,6 @@
 // 使い方: node src/daily.js [YYYY-MM-DD]  … 前回の翌日から指定日(省略時は日本時間の今日)まで、1日ずつ進めて保存する。
 // 今日の分が終わっていれば何もしない。実行が飛んだ日は、まとめて追いつく(最大 MAX 日)。
-const fs = require('fs'), path = require('path'), { C, VB } = require('./game.js'), { create, run, next, table, birthday } = require('./day.js'), A = require('./manager.js'), L8 = require('./league.js'), NM = require('./names.js'), { mix } = require('./people.js'), { migrate } = require('./tokusei.js'), CD = require('./choushi.js'), SR = require('./series.js'), SM = require('./stamina.js'), { seed } = require('./random.js');
+const fs = require('fs'), path = require('path'), { C, VB } = require('./game.js'), { create, run, next, table, birthday } = require('./day.js'), A = require('./manager.js'), L8 = require('./league.js'), NM = require('./names.js'), { mix } = require('./people.js'), { migrate } = require('./tokusei.js'), CD = require('./choushi.js'), SR = require('./series.js'), SM = require('./stamina.js'), CT = require('./cast.js'), { seed } = require('./random.js');
 const ROOT = process.env.SHIOMI_DIR || path.join(__dirname, '..'), STATE = path.join(ROOT, 'data/state.json'), OUT = path.join(ROOT, 'site/data'), RPD = path.join(OUT, 'replays'), KEEP = 365, MAX = 14, DAY = 864e5;
 const jst = () => new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10), plus = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * DAY).toISOString().slice(0, 10);
 const read = (f, z) => fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : z;
@@ -37,7 +37,7 @@ function replays() { if (!fs.existsSync(RPD)) return []; const L = [...new Set(f
 function names(W) {
   if (W.named === undefined) { NM.pages(OUT); W = JSON.parse(NM.rename(JSON.stringify(W))); W.named = W.last; }
   if (!W.mix) { const dir = path.join(OUT, 'days'), said = fs.existsSync(dir) ? fs.readdirSync(dir).map(f => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n') : '', m = mix(W.G, W.seed, said, JSON.stringify(W)), fix = NM.swap(m); NM.pages(OUT, fix); W = JSON.parse(fix(JSON.stringify(W))); W.mix = { d: W.last, m }; }
-  const until = [W.named, W.mix.d].sort().pop(), fix = NM.swap(W.mix.m); if (until) NM.replays(RPD, until, s => fix(NM.rename(s))); return W;
+  const until = [W.named, W.mix.d].sort().pop(), fix = NM.swap(W.mix.m); if (until) NM.replays(RPD, until, s => fix(NM.rename(s))); W = CT.migrate(W, OUT); CT.replays(W, RPD); return W;
 }
 function main(until = jst()) {
   if (!/^\d{4}-\d\d-\d\d$/.test(until)) throw Error('日付は YYYY-MM-DD で指定してください');

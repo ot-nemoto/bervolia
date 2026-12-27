@@ -105,9 +105,10 @@ const CLUB = ((VB) => {
     api.tally(G, M, w);
     // 一緒に試合に出たセッターと攻撃役の連係が育つ
     G.tied = []; for (const s of G.squad) if (s.role === 'S' && s.pl) for (const h of G.squad) if (hitter(h) && h.pl) { const o = h.bm[s.n] || 0; h.bm[s.n] = Math.min(100, o + (3 + (100 - o) * .15) * (rounds(G) > 5 ? .8 : 1) * co(G, 'bond')); if (o < 70 && h.bm[s.n] >= 70) G.tied.push([s.name, h.name]); }
-    G.teams.forEach(T => T.p.forEach(p => p.bd = Math.min(90, p.bd + 4)));
+    // ほかのチームも、汐見と同じように連係が育ち、先発は2つ目の個性に目覚める
+    G.teams.forEach(T => T.p.forEach((p, s) => { p.bd = Math.min(api.E ? 100 : 90, p.bd + 4); if (api.E && s < 7 && p.tr.length < 2 && R() < .05) p.tr.push(rollTrait(p.role, [...p.tr, 'nerv', 'moody', 'slow'])); }));
     // 約束・活躍・けが
-    G.hurt = []; const over = payroll(G) - cap(G); if (over > 0) { const t = Math.min(G.pt, over * 3); G.pt -= t; G.earn -= t; G.hurt.push(`年俸枠を${over}超えているため、資金から${t}引かれました。`); if (t < over * 3) { G.squad.forEach(p => p.mo = Math.max(-3, (p.mo || 0) - 1)); G.hurt.push('資金が尽きて給料が遅れ、全員の調子が下がりました。'); } } const top = M.t[0].p.slice().sort((a, b) => (b.st.pt || 0) - (a.st.pt || 0))[0], md = (p, v) => p.mo = clamp((p.mo || 0) + v, -3, 3);
+    G.hurt = []; const over = api.E ? 0 : payroll(G) - cap(G); /* エンドレスでは人数を減らせないので、罰金はない。枠は交換のときだけ見る */ if (over > 0) { const t = Math.min(G.pt, over * 3); G.pt -= t; G.earn -= t; G.hurt.push(`年俸枠を${over}超えているため、資金から${t}引かれました。`); if (t < over * 3) { G.squad.forEach(p => p.mo = Math.max(-3, (p.mo || 0) - 1)); G.hurt.push('資金が尽きて給料が遅れ、全員の調子が下がりました。'); } } const top = M.t[0].p.slice().sort((a, b) => (b.st.pt || 0) - (a.st.pt || 0))[0], md = (p, v) => p.mo = clamp((p.mo || 0) + v, -3, 3);
     if (G.prom && by(G, G.prom)) { const p = by(G, G.prom), kept = p.pl; md(p, kept ? 1 : -3); G.hurt.push(kept ? `約束どおり起用された${p.name}の調子が上がりました。` : `${p.name}は約束を守ってもらえず、ひどく落ち込んでいます。`); } G.prom = 0;
     if (w && by(G, top.n)) md(by(G, top.n), 1);
     if (w) for (let i = 0; i < co(G, 'cheer', 0); i++) md(pick(G.squad.filter(p => !p.out)), 1);
@@ -126,9 +127,9 @@ const CLUB = ((VB) => {
     const rank = table(G).findIndex(t => t.id === 0) + 1, E = { rank, prize: PRIZE[rank - 1], out: [], join: [], down: [] }; G.pt += E.prize; G.hist.push({ s: G.season, rank, n: rounds(G), w: G.rounds.filter(r => wonA(r[0])).length });
     api.honor(G, E); G.newHall = []; G.awayHall = []; E.heir = api.inherit(G); for (const p of G.squad.slice()) { if (p.out) comeBack(G, p); p.mo = 0; if (api.E) continue; p.age++; if (p.bye) { api.remember(G, p, 0); E.out.push(`${p.name}（${p.age}歳）`); drop(G, p.n); continue; }
       if (p.age >= 31) { const d = p.age - 29; ['atk', 'blk', 'srv'].forEach(k => p[k] = Math.max(25, p[k] - d * (.5 + R() * .5))); E.down.push(p.name); } }
-    const need = [['S', 1], ['OH', 2], ['MB', 2], ['OP', 1], ['L', 1]]; for (const [r, n] of need) while (G.squad.filter(p => p.role === r).length < n) E.join.push(join(G, make(G, 'young', r)).name);
+    if (!api.E) { const need = [['S', 1], ['OH', 2], ['MB', 2], ['OP', 1], ['L', 1]]; for (const [r, n] of need) while (G.squad.filter(p => p.role === r).length < n) E.join.push(join(G, make(G, 'young', r)).name);
     // 人数が減ったら、足りない役割の若手を下部組織から昇格させて10人にする
-    const lack = r => ({ S: 2, OH: 3, MB: 3, OP: 2, L: 2 })[r] - G.squad.filter(p => p.role === r).length; while (G.squad.length < 10) E.join.push(join(G, make(G, 'young', Object.keys(WT).sort((a, b) => lack(b) - lack(a))[0])).name);
+    const lack = r => ({ S: 2, OH: 3, MB: 3, OP: 2, L: 2 })[r] - G.squad.filter(p => p.role === r).length; while (G.squad.length < 10) E.join.push(join(G, make(G, 'young', Object.keys(WT).sort((a, b) => lack(b) - lack(a))[0])).name); }
     fixLine(G);
     const s0 = payroll(G); E.raise = []; G.squad.forEach(p => { const v = salary(p); if (Math.abs(v - p.sal) >= 2) E.raise.push([p.name, p.sal, v]); p.sal = v; }); E.sal = [s0, payroll(G)]; E.moves = api.offseason(G); E.moves.unshift(...api.bloom(G)); E.hall = G.newHall; E.away = G.awayHall; G.end = E; G.phase = 'season';
   }

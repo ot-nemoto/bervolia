@@ -7,9 +7,9 @@ const avg = L => L.length ? L.reduce((a, b) => a + b, 0) / L.length : 0;
 /* ---------- 監督本人 ---------- */
 const SEI = '相馬 榊 早川 日向 真壁 結城 若林 滝沢 冬木 久我 柏木 御堂'.split(' '), MEI = '恵子 守 博美 明 洋子 司 直美 忍 満 環'.split(' ');
 const TYPE = {
-  tac: { n: '戦術型', d: '相手をよく調べ、弱点を突いて勝つ', like: ['blk', 'srv', 'all'], buy: 1, gap: 5, kind: 'univ' },
-  deal: { n: '交渉型', d: '移籍市場を駆使して、チームを作り替えていく', like: ['atk', 'blk', 'srv'], buy: 2, gap: 3, kind: 'pro' },
-  fire: { n: '情熱型', d: '勢いと気持ちを何より大切にする', like: ['atk', 'srv', 'all'], buy: 2, gap: 5, kind: 'univ' }
+  tac: { n: '戦術型', d: '相手をよく調べ、弱点を突いて勝つ', like: ['blk', 'srv', 'all'], buy: 1, gap: 5 },
+  deal: { n: '交渉型', d: '移籍市場を駆使して、チームを作り替えていく', like: ['atk', 'blk', 'srv'], buy: 2, gap: 3 },
+  fire: { n: '情熱型', d: '勢いと気持ちを何より大切にする', like: ['atk', 'srv', 'all'], buy: 2, gap: 5 }
 };
 const hire = (s, not = '') => { const type = pick(Object.keys(TYPE).filter(t => t !== not)); return { name: `${pick(SEI)} ${pick(MEI)}`, type, trust: 60, from: s }; };
 
@@ -50,34 +50,22 @@ function answer(G, coach) {
 /* ---------- 編成: 移籍とスカウト ---------- */
 const taste = (p, pol) => { const k = POLICY[pol.id].k; return C.ovr(p) + (k && C.WT[p.role][k] ? (p[k] - 65) * .15 : 0); };
 const EVEN = 5;
-const weakRole = G => ['S', 'OH', 'MB', 'OP', 'L'].map(r => [r, avg(G.teams.flatMap(T => T.p.slice(0, 7).filter(p => p.role === r)).map(C.ovr)) - avg(first(G).filter(p => p.role === r).map(C.ovr)) + R() * 3]).sort((a, b) => b[1] - a[1])[0][0];
 // 長くいる選手ほど手放しにくい。交渉型の監督は、そこを割り切る
 const bond = (coach, p) => Math.min(9, ((p.car && p.car.m) || 0) * .12) * (coach.type === 'deal' ? .5 : 1);
 const spare = (G, role) => G.squad.filter(p => p.role === role && !p.out && p.since < C.lap(G) && p.n !== G.cap).sort((a, b) => C.ovr(a) - C.ovr(b));
-function trim(G, out) { // 年俸枠を超えていたら、控えを放出する
-  for (let g = 0; g < 2 && G.squad.length > 10 && C.payroll(G) > C.cap(G) * 1.05; g++) { const w = G.squad.filter(p => !G.line.includes(p.n) && !p.out && p.n !== G.cap && C.canLeave(G, p.n)).sort((a, b) => b.sal - a.sal)[0]; if (!w) return; const r = C.sell(G, w.n); if (!r) return; out.push({ k: 'leave', h: `${w.name}が${r.to ? r.to + 'へ移籍' : '退団'}`, t: r.fee ? `移籍金${r.fee}を得た。` : '', why: '年俸の合計が上限を超えたための、苦しい決断', who: [w.pid] }); }
-}
 function market(G, coach, pol, meta) {
   const out = [], T = TYPE[coach.type], keep = 60;
-  // 他チームからの申し込み
+  // 他チームからの、交換の申し込み。移籍は交換だけで、どのチームもいつも12人(src/cast.js)
   const o = C.offerView(G);
-  if (o) { const p = o.p, star = G.line.includes(p.n) || p.n === G.cap, good = o.give ? taste(o.give, pol) > taste(p, pol) + 1 + bond(coach, p) : o.fee >= C.val(p) * (coach.type === 'deal' ? 1.05 : 1.2);
-    if (!o.over && good && (!star || o.give) && G.squad.length > 10) { C.answer(G, 'ok'); if (!C.by(G, p.n) || C.by(G, p.n).pid !== p.pid) out.push({ k: o.give ? 'trade' : 'leave', h: o.give ? `${p.name}と${o.team.short}の${o.give.name}を交換` : `${p.name}が${o.team.short}へ移籍`, t: o.fee ? `移籍金${o.fee}を得た。` : '', why: o.give ? '方針に合う選手を迎える好機と見た' : '出場機会を考え、本人のためにもなると判断した', who: [p.pid], add: o.give ? o.give.name : '' }); }
-    else { C.answer(G, 'no'); if (star) out.push({ k: 'refuse', h: `${o.team.short}からの${p.name}獲得の申し込みを断る`, t: `提示額は${o.fee}だった。`, why: 'チームに欠かせない選手だから', who: [p.pid] }); } }
-  // 補強。1周の人数は監督の型で決まる
+  if (o) { const p = o.p, star = G.line.includes(p.n) || p.n === G.cap, good = taste(o.give, pol) > taste(p, pol) + 1 + bond(coach, p);
+    if (!o.over && good) { C.answer(G, 'ok'); if (!C.by(G, p.n) || C.by(G, p.n).pid !== p.pid) out.push({ k: 'trade', h: `${p.name}と${o.team.short}の${o.give.name}を交換`, t: o.fee ? `移籍金${o.fee}を得た。` : '', why: '方針に合う選手を迎える好機と見た', who: [p.pid], add: o.give.name }); }
+    else { C.answer(G, 'no'); if (star) out.push({ k: 'refuse', h: `${o.team.short}からの、${p.name}と${o.give.name}の交換の申し込みを断る`, t: '', why: 'チームに欠かせない選手だから', who: [p.pid] }); } }
+  // こちらからの交換の申し込み。1周の人数は監督の型で決まる。力の差が EVEN 以上あると、相手は応じない
   if (meta.bought < T.buy) {
-    const bar = (p, fee, sal, swap) => { const W = spare(G, p.role), w = W[0]; if (!w || G.pt < fee + keep) return null; const d = taste(p, pol) - taste(w, pol) - bond(coach, w); if (d < T.gap) return null; const need = !swap && G.squad.length >= 13 || C.payroll(G) + sal > C.cap(G); if (need && (!C.canLeave(G, w.n) || C.payroll(G) - w.sal + sal > C.cap(G))) return null; return { d, w: need && !swap ? w : null }; };
-    // まだ使われていない選手は、うちのチームならどこで使うかを監督が決める
-    const best = p => { if (p.raw) { p.seen = p.seen || p.role; const L = RL.RO.map(r => { RL.assign(p, r); const w = spare(G, r)[0]; return [r, w ? taste(p, pol) - taste(w, pol) : -99]; }).sort((a, b) => b[1] - a[1]); RL.assign(p, L[0][0]); } return p; }; [...G.cand, ...G.fa].forEach(best);
-    const L = [...G.cand.map(p => ({ p, fee: p.fee, from: p.kind === 'young' ? '新人' : 'スカウト', go: () => C.sign(G, p.id) })), ...G.fa.map(p => ({ p, fee: C.faFee(G, p), from: '自由契約', go: () => C.buyFree(G, p.id) })), // ほかのチームの選手は、同じ役割の選手と交換で迎える。力の差が EVEN 以上あると、相手は応じない
-      ...G.list.map(x => { const p = G.teams[x.i].p.find(p => p.n === x.n), w = spare(G, p.role)[0], q = w && C.quote(G, x.i, x.n, w.n); return q && !q.why && C.ovr(p) - C.ovr(w) < EVEN ? { p, fee: q.fee, from: VB.FOES[x.i].short, swap: w, go: () => C.buy(G, x.i, x.n, w.n) } : null; }).filter(Boolean)]
-      .filter(x => C.room(G.squad, x.p, x.swap)).map(x => ({ ...x, b: bar(x.p, x.fee, C.salary(x.p), x.swap) })).filter(x => x.b).sort((a, b) => b.b.d - a.b.d), x = L[0];
-    if (x) { if (x.b.w) { const w = x.b.w, r = C.sell(G, w.n); if (r) { out.push({ k: 'leave', h: `${w.name}が${r.to ? r.to + 'へ移籍' : '退団'}`, t: r.fee ? `移籍金${r.fee}を得た。` : '', why: `同じ${w.role}に新しい選手を迎えるため`, who: [w.pid] }); } }
-      if (x.go()) { meta.bought++; const k = POLICY[pol.id].k, q = x.p; out.push(x.swap ? { k: 'trade', h: `${x.swap.name}と${x.from}の${q.name}を交換`, t: x.fee ? `移籍金${x.fee}を払った。` : '', why: `${q.role}の先発争いを、もっと激しくしたかった`, who: [x.swap.pid], add: q.name } : { k: 'join', h: `${q.role}の${q.name}を獲得（${x.from}）`, t: `身長${q.h}cm。移籍金は${x.fee}。`, why: q.seen && q.seen !== q.role ? `スカウトの報告は${q.seen}だったが、監督は${q.role}で光ると見た` : k && C.WT[q.role][k] && q[k] >= 68 ? `${SN[k]}${Math.round(q[k])}が、「${pol.n}」という方針に合う` : `${q.role}の層を厚くしたかった`, add: q.name }); } }
+    const x = G.list.map(x => { const p = G.teams[x.i].p.find(p => p.n === x.n), w = spare(G, p.role)[0], q = w && C.quote(G, x.i, x.n, w.n); return q && !q.why && C.ovr(p) - C.ovr(w) < EVEN && G.pt >= q.fee + keep && C.room(G.squad, p, w) ? { ...x, p, w, fee: q.fee, d: taste(p, pol) - taste(w, pol) - bond(coach, w) } : null; }).filter(x => x && x.d >= T.gap).sort((a, b) => b.d - a.d)[0];
+    if (x && C.buy(G, x.i, x.n, x.w.n)) { meta.bought++; out.push({ k: 'trade', h: `${x.w.name}と${VB.FOES[x.i].short}の${x.p.name}を交換`, t: x.fee ? `移籍金${x.fee}を払った。` : '', why: `${x.p.role}の先発争いを、もっと激しくしたかった`, who: [x.w.pid], add: x.p.name }); }
   }
-  // 候補探し。1周に1回
-  if (!meta.scouted && G.mi >= 1 && G.pt > keep + 15 && meta.bought < T.buy) { const role = weakRole(G), kind = T.kind; if (C.search(G, kind, role)) { meta.scouted = true; out.push({ k: 'scout', h: `${role}の${{ young: '新人', univ: '経験者', pro: '即戦力' }[kind]}を探し始める`, t: '3人の候補が見つかった。', why: `先発の${role}が、リーグの中で見劣りすると感じた` }); } }
-  trim(G, out); C.fixLine(G); return out;
+  C.fixLine(G); return out;
 }
 
 /* ---------- 伝授 ---------- */
