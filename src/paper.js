@@ -20,8 +20,8 @@ function shot(gz, side, pid) {
   const D = JSON.parse(zlib.gunzipSync(gz)), hit = D.r.map((r, i) => { const n = r.t.length, k = r.t.map(s => s.a).lastIndexOf('spike'), s = r.t[k]; return s && s.d === side && r.w === side && k >= n - 2 && r.m !== 'attErr' ? { r: i, k, p: D.t[side].p[r.k[side][s.b]], set: r.n, s: r.s } : null; }).filter(Boolean), x = hit.filter(h => h.p[5] === pid).pop() || hit.pop();
   return x ? { r: x.r, k: x.k, p: x.p[5], cap: `第${x.set}セット、${x.p[1]}がスパイクを決める。${D.t[side].short}は${x.s[side]}対${x.s[1 - side]}とした` } : null;
 }
-function make(W, day) {
-  const say = CL.chooser(W, 'paper', new Set()), names = new Map([...L8.world(W.G)].map(([id, x]) => [id, x.p.name])), nm = id => names.get(id) || '', T = day.table, st = Object.entries(W.st).filter(([id, z]) => z.s === day.s && names.has(id));
+function make(W, day, played) {
+  const say = CL.chooser(W, 'paper', new Set()), names = new Map([...L8.world(W.G)].map(([id, x]) => [id, x.p.name])), nm = id => names.get(id) || played.get(id) || '', T = day.table, st = Object.entries(W.st).filter(([id, z]) => z.s === day.s && names.has(id));
   const at = L8.world(W.G), tops = KEY.map(([k, n, i]) => ({ n, L: st.map(([id, z]) => [id, nm(id), at.get(id).club, z.a[i]]).sort((a, b) => b[3] - a[3]).slice(0, 5).filter(x => x[3]) }));
   // その日の試合に出た選手のうち、絶好調だった選手と、不調なのにチーム一の活躍をした選手
   const cd = W.cd.v, sides = day.games.flatMap(g => g.st.map((L, i) => [i ? g.b : g.a, L])), hot = sides.flatMap(([c, L]) => L.filter(r => cd[r[0]] >= CD.GREAT && nm(r[0])).map(r => ({ p: r[0], name: nm(r[0]), club: c, v: r[7], st: stat(lineOf(r, '')) }))).sort((a, b) => b.v - a.v).slice(0, 6), grit = sides.filter(([, L]) => L[0] && cd[L[0][0]] <= -CD.GOOD && nm(L[0][0])).map(([c, L]) => `${short(c)}　不調の${nm(L[0][0])}が、チーム一の活躍`).slice(0, 2);

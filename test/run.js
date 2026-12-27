@@ -72,7 +72,7 @@ try {
     for (let s = 1; s <= 2; s++) { const n = {}, w = Array(8).fill(0); let champ = null, was = new Set();
       for (let i = 1; i <= 28; i++) { const d = run(W, plus('2027-01-01', at++)); A.deepEqual([d.kind, d.s, d.w], ['match', s, i]); for (const g of d.games) { n[key(g)] = (n[key(g)] || 0) + 1; A.ok(!was.has(key(g)), '同じ組み合わせが2日続かない'); w[g.won[0] > g.won[1] ? g.a : g.b]++; } was = new Set(d.games.map(key));
         const top = Math.max(...w), id = w.indexOf(top), done = i === 28 || w.every((v, k) => k === id || v + 28 - i < top); A.equal(!!d.champ, done && !champ, `${s}-${i}`); if (d.champ) { champ = d.champ; A.equal(champ.left, 28 - i); if (i < 28) A.equal(champ.id, id); A.equal(d.paper.type, 'champ'); A.ok(d.paper.big.includes(d.lg.head.split('が')[0])); A.match(d.clubs[champ.id].head, /優勝決定/); A.match(d.lg.head, /優勝/); }
-        A.ok(!/undefined|NaN|市民リーグ|昇格を|降格|\{\w\}/.test(JSON.stringify(d))); if (i % 7) A.equal(d.turns.length, 0); }
+        A.ok(!/undefined|NaN|市民リーグ|昇格を|降格|\{\w\}/.test(JSON.stringify(d))); A.ok(d.paper.hero.name && !/「の|[、は]の\d+得点|、が\d|はが\d/.test(JSON.stringify([d.paper.lead, d.paper.games])), '紙面の名前が空にならない'); if (i % 7) A.equal(d.turns.length, 0); }
       A.equal(Object.keys(n).length, 28); A.ok(Object.values(n).every(v => v === 4), 'どの2チームも4回ずつ'); const d = run(W, plus('2027-01-01', at++)), x = W.leagues[s - 1]; A.equal(d.kind, 'review'); A.equal(x.w + x.l, 28); A.equal(d.table.reduce((a, t) => a + t.w, 0), 112); A.equal(x.champ, d.table[0].name); A.ok(d.table[0].name.includes(d.paper.big.split(/[がの優]/)[0])); A.equal(W.G.season, s + 1); }
     A.equal(C.lap(W.G), 9);
     // ページのデータ: シリーズの終わりをまたいで書き出せる

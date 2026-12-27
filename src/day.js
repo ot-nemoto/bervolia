@@ -19,11 +19,11 @@ const table = G => C.table(G).map(t => ({ name: t.name, w: t.w, l: t.l, s: t.s, 
 
 function run(W, date) {
   const G = W.G; C.E = true; if (W.last && date <= W.last) throw Error(`${date} はもう終わっています`); seed(`${W.seed}:${date}`); TK.migrate(W, A); SR.migrate(W, A); CD.start(W, date); W.no++; W.last = date;
-  L8.ensure(W); const was = L8.where(G), day = G.phase === 'season' ? review(W, date) : match(W, date); ids(W); L8.ensure(W); L8.moves(W, was, day); day.paper = PP.make(W, day); return day;
+  L8.ensure(W); const was = L8.where(G), seen = new Map(), day = G.phase === 'season' ? review(W, date) : match(W, date, seen); ids(W); L8.ensure(W); L8.moves(W, was, day); day.paper = PP.make(W, day, seen); return day;
 }
 
 /* ---------- 試合の日 ---------- */
-function match(W, date) {
+function match(W, date, seen) { // seen: 試合に出た時点の名前(試合の後の補強でいなくなった選手も、紙面に書けるように)
   const G = W.G, co = W.coach, pol = W.pol, decide = [], note = {}, tell = (pid, k, t) => { (note[pid] = note[pid] || []).push({ k, t: word(t) }); };
   const old = new Set(G.squad.map(p => p.pid)), news = (G.news || []).slice(); G.news = []; news.filter(t => /復帰しました|伝授を終えて/.test(t)).forEach(t => { const p = G.squad.find(p => t.startsWith(p.name)); if (p) tell(p.pid, 'back', t); });
   const wake = TK.draw(G, tell), push = L => L.filter(Boolean).forEach(d => decide.push(d));
@@ -41,6 +41,7 @@ function match(W, date) {
   const foe = M.t[1].p.map(p => ({ name: p.name, role: p.role, pt: p.st.pt || 0 })).sort((a, b) => b.pt - a.pt)[0];
   const hurtBefore = new Set(G.squad.filter(p => p.out).map(p => p.pid)); C.after(G);
   const { was: ranks0, now: ranks1, ...lg } = L8.playAll(W, M, note), folk = L8.world(G), runs = [0, 1, 2, 3, 4, 5, 6, 7].map(i => L8.streak(G, i)); // ほかの3試合も実際に計算し、簡易計算の結果と置き換える
+  for (const [id, x] of folk) seen.set(id, x.p.name);
   RL.settle(W, tell); const tb = table(G), rank = tb.findIndex(t => t.me) + 1; const streak = W.streak = win ? Math.max(0, W.streak || 0) + 1 : Math.min(0, W.streak || 0) - 1;
   const best = stats[0]; tell(best.p, 'best', `${opp.short}戦でチーム一の活躍（${best.pt}得点${best.dg ? `、好守${best.dg}` : ''}）。`);
   G.squad.forEach(p => { if (p.out && p.out.k === 'hurt' && !hurtBefore.has(p.pid)) tell(p.pid, 'hurt', `${opp.short}戦で負傷。`); }); (G.wake || []).forEach(([n, t]) => { const p = G.squad.find(p => p.name === n); if (p) tell(p.pid, 'grow', `個性「${VB.TRAIT[t][0]}」に目覚める。`); });
