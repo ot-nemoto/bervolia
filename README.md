@@ -88,6 +88,8 @@ R2 のバケット `bervolia-state` の `master/`（本番）と `develop/`（�
 | `.github/workflows/claude.yml` | Issue・PR のコメントから Claude に作業を頼む。動かせるのはリポジトリの持ち主だけで、Cloudflare の認証は渡さない |
 | `.claude/` | Claude が従う開発ルール。このリポジトリだけの決まりは `CLAUDE.md` |
 | `site/` | 表示するページ。`site/data/` は自動で作られる |
+| `site/art/`・`site/art.js` | 選手の絵とチームごとの背景（`bg0`〜`bg7`）。選手名で結び付け、絵のない選手は影の形で出す |
+| `tools/art.py` | 選手の絵を縮めて `site/art/` に取り込む。絵を足すときに `python3 tools/art.py <絵のフォルダー>` で使う（Pillow が要る） |
 | `site/watch.html` | 試合の観戦（`watch.js` が再生、`motion.js` が選手の動き） |
 | `data/state.json` | 世界の状態（R2 から取得する） |
 

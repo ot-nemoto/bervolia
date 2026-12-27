@@ -24,3 +24,4 @@
 @media(min-width:821px){.sheet .hero th,.sheet .hero td{padding:13px 6px;font-size:19px}.sheet .hero td.num{font-size:26px}.sheet .hero .kick{min-height:480px}}
 .sheet .watch{margin-top:0}
 .sheet .score small{color:var(--soft)}
+.sheet .ranks .face{display:block;width:76px;height:76px;margin:4px 0}.sheet .ranks li:first-child{align-items:end}.sheet .box .face{float:left;width:72px;height:72px;margin:2px 10px 4px 0}.sheet .box .face~p{clear:both}
