@@ -1,5 +1,5 @@
 // 1日を進める。W: 保存する世界の状態 { G, coach, pol, ... }。戻り値: その日の記事のデータ
-const { VB, C } = require('./game.js'), { seed, next: next1 } = require('./random.js'), A = require('./manager.js'), W8 = require('./writer.js'), L8 = require('./league.js'), RL = require('./roles.js'), CL = require('./clubs.js'), PP = require('./paper.js'), PE = require('./people.js'), TK = require('./tokusei.js');
+const { VB, C } = require('./game.js'), { seed, next: next1 } = require('./random.js'), A = require('./manager.js'), W8 = require('./writer.js'), L8 = require('./league.js'), RL = require('./roles.js'), CL = require('./clubs.js'), PP = require('./paper.js'), PE = require('./people.js'), TK = require('./tokusei.js'), CD = require('./choushi.js');
 const r1 = v => Math.round(v * 10) / 10, word = s => C.word(s).replace(/(\d+)週間/g, '$1日間').replace(/今週/g, '今日').replace(/来週/g, '明日').replace(/毎週/g, '毎日').replace(/週に/g, '日に').replace(/「試合準備」で忘れずに先発に入れましょう。/, '');
 // 誕生日(MM-DD)。選手の番号から決まり、変わらない
 const birthday = pid => { let h = 7; for (const c of pid + '誕生') h = (h * 33 + c.charCodeAt(0)) >>> 0; return new Date(Date.UTC(2027, 0, 1 + (Math.imul(h, 2654435761) >>> 0) % 365)).toISOString().slice(5, 10); };
@@ -16,7 +16,7 @@ const next = G => { const i = C.foeId(G), F = VB.FOES[i], B = C.BOSS[i]; return 
 const table = G => C.table(G).map(t => ({ name: t.name, w: t.w, l: t.l, s: t.s, me: t.id === 0 }));
 
 function run(W, date) {
-  const G = W.G; C.E = true; if (W.last && date <= W.last) throw Error(`${date} はもう終わっています`); seed(`${W.seed}:${date}`); TK.migrate(W, A); W.no++; W.last = date;
+  const G = W.G; C.E = true; if (W.last && date <= W.last) throw Error(`${date} はもう終わっています`); seed(`${W.seed}:${date}`); TK.migrate(W, A); CD.start(W, date); W.no++; W.last = date;
   L8.ensure(W); const was = L8.where(G), day = G.phase === 'season' ? review(W, date) : match(W, date); ids(W); L8.ensure(W); L8.moves(W, was, day); day.paper = PP.make(W, day); return day;
 }
 
@@ -30,7 +30,7 @@ function match(W, date) {
   push([A.answer(G, co)]); push(A.market(G, co, pol, W.meta)); const came = ids(W);
   came.forEach(p => tell(p.pid, 'join', `汐見に入団。${A.RN[p.role]}、${p.h}cm。`)); for (const d of decide) if (d.add) { const p = came.find(p => p.name === d.add); d.who = [...(d.who || []), ...(p ? [p.pid] : [])]; delete d.add; }
   push(A.teach(G));
-  const rest = A.practice(G, co); news.push(...G.news); push(A.lineup(G, W.prev));
+  const rest = A.practice(G, co); news.push(...G.news); push(A.lineup(G, W.prev)); G.teams.forEach((_, i) => C.tidy(G, i)); CD.note(W, L8.rosters(G).flat());
   const opp = next(G), rk = G.rk, before = rankOf(G), s = G.season, w = G.mi + 1; G.M = C.newMatch(G); const M = A.play(G, co, pol), win = VB.winner(M) === 0;
   const line = G.line.map(n => C.by(G, n)); W.prev = line.map(p => p.pid);
   const stats = M.t[0].p.filter(p => Object.keys(p.st).length).map(p => ({ p: C.by(G, p.n).pid, name: p.name, role: p.role, pt: p.st.pt || 0, kl: p.st.kl || 0, bk: p.st.bk || 0, ace: p.st.ace || 0, dg: p.st.dg || 0, as: p.st.as || 0, v: r1(C.worth(p.st)) })).sort((a, b) => b.v - a.v);
@@ -70,7 +70,7 @@ function review(W, date) {
   const pid = n => (G.squad.find(p => p.name === n) || {}).pid, ok = E.rank <= pol.goal; pol.ok = ok; pol.rank = E.rank;
   if (E.mvp && pid(E.mvp[0])) tell(pid(E.mvp[0]), 'best', `第${s}期のチームMVP（${E.mvp[1]}得点）。`); (E.named || []).forEach(n => { news.push(`${n}が現役のまま殿堂入りしました。`); if (pid(n)) tell(pid(n), 'feat', '殿堂入り。'); });
   // 伝説チームとの特別試合
-  const lg = C.legs(G)[0]; C.legStart(G, 0, (C.legHelpers(G)[0] || { i: -1 }).i); const M = A.play(G, co, pol), lw = VB.winner(M) === 0, leg = { n: lg.n, win: lw, sets: M.sets.map(x => x.slice()), won: M.won.slice() }; C.after(G); news.push(...(G.feat || [])); C.nextWeek(G);
+  CD.note(W, L8.rosters(G).flat()); const lg = C.legs(G)[0]; C.legStart(G, 0, (C.legHelpers(G)[0] || { i: -1 }).i); const M = A.play(G, co, pol), lw = VB.winner(M) === 0, leg = { n: lg.n, win: lw, sets: M.sets.map(x => x.slice()), won: M.won.slice() }; C.after(G); news.push(...(G.feat || [])); C.nextWeek(G);
   // 信頼と、監督の進退
   const was = co.trust, dv = [15, 11, 3, 1, -5, -8, -14, -18][E.rank - 1] + (ok ? 5 : -5); co.trust = Math.max(0, Math.min(100, co.trust + dv)); const out = co.trust <= 15; W.polLog.push({ ...pol, coach: co.name });
   W.leagues.push({ s, rk: E.rk, rkn: C.rankName(E.rk), rank: E.rank, w: G.hist[G.hist.length - 1].w, mv: E.mv, pol: pol.n, ok, coach: co.name, mvp: E.mvp ? E.mvp[0] : '', d: date });

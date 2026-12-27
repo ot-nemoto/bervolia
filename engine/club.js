@@ -17,11 +17,11 @@ const CLUB = ((VB) => {
   const tie = (G, p, s) => s === 6 ? 0 : p.role === 'S' ? 2 * avg(G.squad.filter(h => hitter(h) && !h.out).map(h => ovr(h) - 55 > 0 ? VB.bond(p, h) : 0)) : hitter(p) && setter(G) ? .4 * VB.bond(setter(G), p) : 0, avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0;
   // おすすめの先発を選ぶときの、個性の値打ち(総合力に換算)
   const SP = { mood: 6, clutch: 4, nerv: -3, slow: 0, moody: 0, iron: 1 }, spice = p => (p.tr || []).reduce((a, t) => a + (SP[t] === undefined ? 2.5 : SP[t]), 0);
-  const slotVal = (p, s, G) => (G ? tie(G, p, s) : 0) + spice(p) + ovr(p) - (p.role === FIT[s][0] ? 0 : 4) - (p.c || 0) * 12;
+  const slotVal = (p, s, G) => (G ? tie(G, p, s) : 0) + spice(p) + ovr(p) + api.lean(p) - (p.role === FIT[s][0] ? 0 : 4) - (p.c || 0) * 12;
   function autoLine(G) { const L = G.line = []; for (const s of [0, 1, 4, 3, 2, 5, 6]) { const c = G.squad.filter(p => !p.out && FIT[s].includes(p.role) && !L.includes(p.n)).sort((a, b) => slotVal(b, s, G) - slotVal(a, s, G))[0]; L[s] = c.n; } G.line = L; }
   function setLine(G, s, n) { if (by(G, n).out || !FIT[s].includes(by(G, n).role)) return false; const o = G.line.indexOf(n); if (o >= 0) { if (!FIT[o].includes(by(G, G.line[s]).role)) return false; G.line[o] = G.line[s]; } G.line[s] = n; return true; }
   const capType = p => p.age >= 26 ? 'vet' : 'young', capText = p => capType(p) === 'vet' ? '経験型：連続失点しても崩れにくい' : '勢い型：連続得点でさらに乗る';
-  const ownTeam = G => ({ ...VB.OWN, guard: co(G, 'guard'), run: co(G, 'run'), tire: co(G, 'tire', 0), p: [...G.line.map(n => by(G, n)), ...G.squad.filter(p => !p.out && !G.line.includes(p.n) && p.role !== 'L')].map(p => ({ ...p, cap: p.n === G.cap ? capType(p) : '' })).map(raw).map(q => { const th = api.E ? api.theme(G)[2] : {}; Object.keys(th).forEach(k => q[k] += th[k]); return q; }) }), raw = q => { if (q.nw) { SK.forEach(k => q[k] -= q.nw * .4); delete q.nw; } return q; }; // 慣れの分は、試合の能力から直接引く
+  const ownTeam = G => ({ ...VB.OWN, guard: co(G, 'guard'), run: co(G, 'run'), tire: co(G, 'tire', 0), p: [...G.line.map(n => by(G, n)), ...G.squad.filter(p => !p.out && !G.line.includes(p.n) && p.role !== 'L')].map(p => ({ ...p, cap: p.n === G.cap ? capType(p) : '' })).map(raw).map(q => { const th = api.E ? api.theme(G)[2] : {}; Object.keys(th).forEach(k => q[k] += th[k]); return q; }) }), raw = q => { const v = api.cond(q); SK.forEach(k => q[k] += v); if (q.nw) { SK.forEach(k => q[k] -= q.nw * .4); delete q.nw; } return q; }; // その日の調子(src/choushi.js)と慣れの分は、試合の能力に直接足し引きする
   // 離脱(けが hurt / 伝授 teach)。残りで試合ができる場合だけ離脱させる。w: あと何週か
   const canGo = (G, n) => legal(G.squad.filter(p => !p.out && p.n !== n));
   function setOut(G, p, k, w) { if (p.out || !canGo(G, p.n)) return false; p.out = { k, w }; const s = G.line.indexOf(p.n);
@@ -147,6 +147,6 @@ const CLUB = ((VB) => {
     const G = { ...fresh(), order: [0, 1, 2, 3, 4], mi: o.mi, target: o.target, tac: o.tac, sp: o.sp, M: o.M, phase: o.phase, squad: o.own.p.map(member) }; api.setup(G, 5); api.fill(G); G.line = G.squad.slice(0, 7).map(p => p.n);
     o.res.forEach((r, i) => { if (i < o.mi) record(G, i, r.s); }); if (o.phase === 'result') after(G); if (o.phase !== 'prep') G.ev = null; return G;
   }
-  const api = { E: false, offset, askFee, spice, pay, rounds, co, fixLine, val, salary, cap, payroll, block, make, join, drop, canLeave, setter, hitter, ageF, ri, clamp, org, skill, lift, gradeOf, capText, canGo, setOut, tip, setMid, autoMid, wonA, setsOf, SK, WT, KIND, FIT, MAX, ovr, grade, by, autoLine, setLine, ownTeam, foeTeam, foeId, newMatch, train, search, seen, seenPot, inspect, sign, legal, release, table, after, nextWeek, newSeason, fresh, migrate }; return api;
+  const api = { E: false, cond: () => 0, lean: () => 0, offset, askFee, spice, pay, rounds, co, fixLine, val, salary, cap, payroll, block, make, join, drop, canLeave, setter, hitter, ageF, ri, clamp, org, skill, lift, gradeOf, capText, canGo, setOut, tip, setMid, autoMid, wonA, setsOf, SK, WT, KIND, FIT, MAX, ovr, grade, by, autoLine, setLine, ownTeam, foeTeam, foeId, newMatch, train, search, seen, seenPot, inspect, sign, legal, release, table, after, nextWeek, newSeason, fresh, migrate }; return api;
 })(typeof module !== 'undefined' ? require('./engine.js') : VB);
 if (typeof module !== 'undefined') module.exports = CLUB;
