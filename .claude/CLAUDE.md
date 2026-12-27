@@ -21,7 +21,8 @@ PR を出す前に、CI（`.github/workflows/ci.yml`）と同じ `npm test` を�
 
 - 作業ブランチは `develop`（デフォルトブランチ）から切り、PR も `develop` に出す。`develop` へのマージで開発のページに、`master` へのマージで本番のページに公開される。
 - リリースの版は、取り込んだ PR の Label で決まる（`enhancement` があれば 2 つ目の数字、なければ 3 つ目の数字が上がる）。PR の Label を付け忘れない。版の数字は、ファイルに書かない（タグだけで持つ）。
-- `develop` から `master` へのリリースの PR は、`Closes` を書かないので、配布したフックが作成を止める。Claude は作らず、人に頼む。マージは **Create a merge commit** で行う。
+- リリースを頼まれたら、リリース用の Issue を作り、`develop` から `master` への PR を、本文に `Closes #<Issue番号>` を書いて作る（作業ブランチは要らない）。PR には、入る変更・版の見込み・確認の結果を書く。手順は `README.md` の「リリースする」にある。
+- リリースの PR のマージは人が行う。**Create a merge commit** でマージし、`develop` は消さないよう、PR の本文に書く。`master` へのマージでは `Closes` の Issue は閉じないので、公開を確かめてから閉じる。
 - 日報の更新（`daily.yml`）と Worker のデプロイ（`deploy-scheduler.yml`）を手で動かすのは、ユーザーから指示があったときだけにする。
 
 ### 守ること
