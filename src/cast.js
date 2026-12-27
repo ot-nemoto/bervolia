@@ -47,12 +47,14 @@ function migrate(W, out) {
   }
   Object.assign(W.G, { cand: [], fa: [], list: [], offer: null, spq: [] }); if (W.G.ev && W.G.ev.id === 'tip') W.G.ev = null; W.meta = { bought: 0 }; W.cast = { d: real ? W.last : '' }; return W;
 }
+// 相手チームの並び(先発7人と控え5人)
+const SLOT = ['S', 'OH', 'MB', 'OP', 'OH', 'MB', 'L', 'S', 'OH', 'MB', 'OP', 'L'];
 // 全員を元のチームに戻す。今いる選手は、伸びた能力や成績をそのまま持って戻る
 function restore(W, out) {
   const G = W.G, at = new Map(rosters(G).flatMap((P, club) => P.map(p => [p.pid, { p, club }]))), home = i => [...BASE.values()].filter(b => b.club === i), moved = [...BASE.values()].filter(b => !at.has(b.pid) || at.get(b.pid).club !== b.club);
-  const take = b => { const x = at.get(b.pid); if (x) return Object.assign(x.p, { role: b.role }); const { club, nat, ...p } = b; return { ...p, ...(nat ? { nat } : {}), n: 0, f: 0, st: {}, age: 24, pot: Math.round(C.skill(p)) }; };
+  const take = b => { const x = at.get(b.pid); if (x) { if (x.p.role !== b.role) for (const k of ['nw', 'rs', 'tn']) delete x.p[k]; return Object.assign(x.p, { role: b.role }); } const { club, nat, ...p } = b; return { ...p, ...(nat ? { nat } : {}), n: 0, f: 0, st: {}, age: 24, pot: Math.round(C.skill(p)) }; };
   const lost = rosters(G).flat().filter(p => !BASE.has(p.pid)).map(p => p.name); C.E = true; for (const p of G.squad.slice()) if (!BASE.has(p.pid) || BASE.get(p.pid).club) C.drop(G, p.n);
-  G.teams.forEach((T, i) => { const L = home(i + 1).map(take); T.p = T.p.map(q => L.splice(L.findIndex(p => p.role === q.role), 1)[0]); T.p.forEach(p => { p.bd = p.bd ?? 30; }); for (const b of moved.filter(b => b.club === i + 1)) C.place(G, i, T.p.findIndex(p => p.pid === b.pid), T.p.find(p => p.pid === b.pid)); });
+  G.teams.forEach((T, i) => { const L = home(i + 1).map(take); T.p = SLOT.map(r => L.splice(L.findIndex(p => p.role === r), 1)[0]); T.p.forEach(p => { p.bd = p.bd ?? 30; }); for (const b of moved.filter(b => b.club === i + 1)) C.place(G, i, T.p.findIndex(p => p.pid === b.pid), T.p.find(p => p.pid === b.pid)); });
   for (const b of moved.filter(b => !b.club)) { C.join(G, take(b)); G.alum = (G.alum || []).filter(a => a.name !== b.name); }
   for (const p of G.squad) if (W.people[p.pid]) { delete W.people[p.pid].to; delete W.people[p.pid].now; }
   G.alum = (G.alum || []).filter(a => !lost.includes(a.name)); C.fixLine(G); const page = id => path.join(out, 'players', id + '.json');

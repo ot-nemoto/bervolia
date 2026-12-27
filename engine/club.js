@@ -108,7 +108,7 @@ const CLUB = ((VB) => {
     // ほかのチームも、汐見と同じように連係が育ち、先発は2つ目の個性に目覚める
     G.teams.forEach(T => T.p.forEach((p, s) => { p.bd = Math.min(api.E ? 100 : 90, p.bd + 4); if (api.E && s < 7 && p.tr.length < 2 && R() < .05) p.tr.push(rollTrait(p.role, [...p.tr, 'nerv', 'moody', 'slow'])); }));
     // 約束・活躍・けが
-    G.hurt = []; const over = payroll(G) - cap(G); if (over > 0) { const t = Math.min(G.pt, over * 3); G.pt -= t; G.earn -= t; G.hurt.push(`年俸枠を${over}超えているため、資金から${t}引かれました。`); if (t < over * 3) { G.squad.forEach(p => p.mo = Math.max(-3, (p.mo || 0) - 1)); G.hurt.push('資金が尽きて給料が遅れ、全員の調子が下がりました。'); } } const top = M.t[0].p.slice().sort((a, b) => (b.st.pt || 0) - (a.st.pt || 0))[0], md = (p, v) => p.mo = clamp((p.mo || 0) + v, -3, 3);
+    G.hurt = []; const over = api.E ? 0 : payroll(G) - cap(G); /* エンドレスでは人数を減らせないので、罰金はない。枠は交換のときだけ見る */ if (over > 0) { const t = Math.min(G.pt, over * 3); G.pt -= t; G.earn -= t; G.hurt.push(`年俸枠を${over}超えているため、資金から${t}引かれました。`); if (t < over * 3) { G.squad.forEach(p => p.mo = Math.max(-3, (p.mo || 0) - 1)); G.hurt.push('資金が尽きて給料が遅れ、全員の調子が下がりました。'); } } const top = M.t[0].p.slice().sort((a, b) => (b.st.pt || 0) - (a.st.pt || 0))[0], md = (p, v) => p.mo = clamp((p.mo || 0) + v, -3, 3);
     if (G.prom && by(G, G.prom)) { const p = by(G, G.prom), kept = p.pl; md(p, kept ? 1 : -3); G.hurt.push(kept ? `約束どおり起用された${p.name}の調子が上がりました。` : `${p.name}は約束を守ってもらえず、ひどく落ち込んでいます。`); } G.prom = 0;
     if (w && by(G, top.n)) md(by(G, top.n), 1);
     if (w) for (let i = 0; i < co(G, 'cheer', 0); i++) md(pick(G.squad.filter(p => !p.out)), 1);
