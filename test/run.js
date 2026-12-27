@@ -45,12 +45,21 @@ try {
   // 手引き: 値の抜けがなく、総合力の数字を出さず、目次のボタンの行き先がすべてある
   { const { page } = new Function(fs.readFileSync(path.join(__dirname, '../site/guide.js'), 'utf8') + 'return GUIDE;')(), RN = { S: 'セッター', OH: 'アウトサイド', MB: 'ミドル', OP: 'オポジット', L: 'リベロ' }, ALL = new Map(L.teams.flatMap(t => t.players).map(p => [p.id, p]));
     const h = page({ RN, LG: L, I, ALL, esc: String, face: p => p.name, nm: id => ALL.get(id).name }); A.ok(!/undefined|NaN|総合/.test(h)); for (const [, id] of h.matchAll(/data-jump="(\w+)"/g)) A.ok(h.includes(`id="${id}"`), id); for (const t of Object.keys(I.trait)) A.ok(h.includes(t), t); A.equal((h.match(/汐見では<br>/g) || []).length, 5); }
-  // 役割と成長: 転向しても人数がそろい、相手チームの選手も一人ひとり違う伸び方をする
-  { const { create, run } = require('../src/day.js'), { plus } = require('../src/daily.js'), W = create('role'), sum = p => p.atk + p.blk + p.srv + p.rec + p.set, need = { S: 2, OH: 3, MB: 3, OP: 2, L: 1 }; let turns = 0;
-    for (let i = 0; i < 80; i++) { const was = new Map(W.G.teams.flatMap(T => T.p.map(p => [p.pid, sum(p)]))), d = run(W, plus('2027-01-01', i)); if (d.kind === 'review') { turns += d.turns.length; for (const t of d.turns) A.notEqual(t.from, t.to); continue; }
-      const up = W.G.teams.flatMap(T => T.p).filter(p => was.has(p.pid)).map(p => sum(p) - was.get(p.pid)); A.ok(up.every(v => v > -1e-6 && v < 12), '能力は急に変わらない'); if (d.w < 7) A.ok(new Set(up.map(v => v.toFixed(3))).size > 20, '伸び方は一人ひとり違う');
+  // 役割と特性: 転向しても人数がそろい、能力は特性の分だけ変わる。4つまでで、移籍しても残る
+  { const { create, run } = require('../src/day.js'), { plus } = require('../src/daily.js'), W = create('role'), all = () => [W.G.squad, ...W.G.teams.map(T => T.p)].flat(), K = ['atk', 'blk', 'srv', 'rec', 'set'], own = p => K.map(k => Math.round((p[k] - (p.bg || []).reduce((a, [x, n]) => a + (x === k ? n : 0), 0)) * 1000) / 1000); let turns = 0, got = 0;
+    for (let i = 0; i < 80; i++) { const was = new Map(all().map(p => [p.pid, own(p)])), d = run(W, plus('2027-01-01', i)); got += d.wake.length;
+      for (const p of all()) { A.ok((p.bg || []).length <= 4); if (was.has(p.pid)) A.deepEqual(own(p), was.get(p.pid), '特性のほかでは、能力は変わらない'); }
+      for (const x of d.wake.filter(x => x.off !== false)) { const p = all().find(p => p.pid === x.p); if (p) A.ok(p.bg.some(t => t[0] === x.t[0] && t[1] === x.t[1])); A.ok(d.note[x.p].some(e => e.t.includes('特性'))); }
+      if (d.kind === 'review') { turns += d.turns.length; for (const t of d.turns) A.notEqual(t.from, t.to); continue; }
       W.G.teams.forEach(T => { A.equal(T.p.length, 12); T.p.slice(0, 7).forEach((p, s) => A.equal(p.role, ['S', 'OH', 'MB', 'OP', 'OH', 'MB', 'L'][s])); }); }
-    A.ok(turns > 3, '監督が選手を転向させる'); }
+    A.ok(turns > 3, '監督が選手を転向させる'); A.ok(got > 80 * 96 * .05 * .8 && got < 80 * 96 * .05 * 1.2, `目覚めた人数 ${got}`); }
+  // 特性の引き方: 割合が決めたとおりで、5つ目からは一番低いものより高いときだけ入れ替わる
+  { const TK = require('../src/tokusei.js'), RD = require('../src/random.js'), N = 400000, c = Array(31).fill(0), by = {}; RD.seed('tokusei'); for (let i = 0; i < N; i++) { const [k, n] = TK.roll(); c[n]++; by[k] = (by[k] || 0) + 1; } A.equal(c[0], 0); A.equal(c.reduce((a, b) => a + b), N);
+    [.6, .3, .08, .016, .003, .001].forEach((q, i) => { const s = c.slice(i * 5 + 1, i * 5 + 6), v = s.reduce((a, b) => a + b) / N; A.ok(Math.abs(v - q) < 5 * Math.sqrt(q / N), `+${i * 5 + 1}〜 ${v}`); A.ok(s.every(Boolean)); }); for (const v of Object.values(by)) A.ok(Math.abs(v / N - .2) < .005); A.equal(Object.keys(by).length, 5);
+    const p = { atk: 60, blk: 60, srv: 60, rec: 60, set: 60 }; for (const t of [['atk', 5], ['atk', 3], ['rec', 9], ['set', 4]]) A.equal(TK.give(p, t), null); A.equal(p.atk, 68); A.equal(TK.give(p, ['blk', 3]), false, '同じ数では入れ替わらない'); A.equal(p.blk, 60); A.deepEqual(TK.give(p, ['blk', 12]), ['atk', 3]); A.equal(p.atk, 65); A.equal(p.blk, 72); A.equal(p.bg.length, 4);
+    // 毎日少しずつ伸びていたころのデータから続けられる
+    const { create, run } = require('../src/day.js'), W = create('old'), G = W.G; delete W.bg; W.coach.type = G.co = 'dev'; W.pol.id = 'young'; G.squad[0].tr = ['hard']; G.squad[1].tr = ['late', 'mood']; G.teams[0].p[0].tr = ['late']; G.squad[2].atk = 101.5; Object.assign(G.squad[3], { bx: 3, lb: 2, fo: 'atk' }); G.riv = { a: 1, b: 4, left: 2 }; G.gain = {}; G.ev = { id: 'camp', a: G.squad[4].n, b: 0, res: '' }; const q = G.squad[2], name = W.coach.name;
+    for (let i = 1; i < 10; i++) run(W, `2027-01-0${i}`); A.equal(W.coach.name, name); A.ok(!/"(hard|late|dev|young|camp)"/.test(JSON.stringify([W.coach, G, W.pol]))); A.equal(q.atk - (q.bg || []).reduce((a, [k, n]) => a + (k === 'atk' ? n : 0), 0), 101.5, '今までに伸びた分は残る'); }
   const real = path.join(__dirname, '../data/state.json'); if (fs.existsSync(real)) { const W = JSON.parse(fs.readFileSync(real)); require('../src/day.js').run(W, '2099-01-01'); } // 本物の続きも計算できるか(保存しない)
   console.log('すべて通りました');
 } finally { fs.rmSync(a, { recursive: true }); fs.rmSync(b, { recursive: true }); fs.rmSync(c, { recursive: true }); fs.rmSync(e, { recursive: true }); }

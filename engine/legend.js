@@ -50,14 +50,11 @@
     }
     G.leg.y = G.season; G.sm = { k, help: who }; G.M = VB.match(own, { name: '伝説のレジェンズ', short: '伝説', col: '#c9992b', num: '#1d1503', pants: '#3a2b08', w: { L: 3.4, Q: 2.8, R: 2.6, B: 2 }, serve: 'aim', p: C.legTeam(G, k, help) }, G.target, G.bo); C.offset(G.M); G.phase = 'match'; return true;
   };
-  // 試合後。出場した一番若い選手が、伝説から技を学ぶ
+  // 試合後
   function done(G) {
     const M = G.M, { k, help } = G.sm, S = legs(G)[k], w = VB.winner(M) === 0, first = w && (C.E || !G.leg.won[k]); G.wake = []; G.tied = []; G.hurt = []; G.feat = []; G.earn = w ? first ? S.pr : AGAIN : LOSE; G.pt += G.earn; if (w) G.leg.won[k]++;
     G.leg.log = [...G.leg.log, { s: G.season, k, n: S.n, w, help, r: M.bo === 3 ? M.won.slice() : M.sc.slice() }].slice(-30);
     if (first) { G.feat.push(C.E ? `「${S.n}」に勝ちました。次はさらに強い伝説が待っています。` : `「${S.n}」を初めて制覇しました。${C.LEG[k + 1] ? `次の「${C.LEG[k + 1].n}」に挑めるようになりました。` : '伝説を超えたチームとして、歴史に名を残します。'}`); G.evlog = [...(G.evlog || []), { s: G.season, w: G.mi + 1, t: `特別試合「${S.n}」で伝説チームに勝ちました。` }].slice(-20); }
-    const p = M.t[0].p.filter(q => Object.keys(q.st).length).map(q => by(G, q.n)).filter(Boolean).sort((a, b) => C.E ? ovr(a) - ovr(b) : a.age - b.age || b.pot - a.pot)[0];
-    if (p && C.E && skill(p) > p.pot - 1) { p.bx = (p.bx || 0) + 3; G.feat.push(`伝説の選手から学び、${p.name}が限界突破に近づきました（出場3試合分）。`); }
-    else if (p) { const x = Object.keys(C.WT[p.role]).sort((a, b) => C.WT[p.role][b] - C.WT[p.role][a])[0], up = w ? 3 : 2, was = p[x]; p[x] = Math.max(was, Math.min(C.E ? C.top(p) : 94, was + up)); p.pot = Math.max(p.pot, Math.min(C.E ? 999 : 94, Math.ceil(skill(p)))); if (p[x] > was) G.feat.push(`伝説の選手から学び、${p.name}の${{ atk: 'スパイク', blk: 'ブロック', srv: 'サーブ', rec: 'レシーブ', set: 'トス' }[x]}が${Math.round(p[x] - was) || 1}上がりました。`); }
   }
   const after = C.after, next = C.nextWeek, honor = C.honor;
   C.after = G => G.sm ? done(G) : after(G);

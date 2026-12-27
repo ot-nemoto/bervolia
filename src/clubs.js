@@ -40,7 +40,7 @@ function match(W, x) { // x: { games, flows, was, now, streak, next, w, rkn, nam
   return out;
 }
 // 日記は1チーム2人。1人はその日の出来事のあった選手、もう1人は試合に出た選手。汐見の土地の話は、ほかのチームでは使わない
-const KIND = ['join', 'hurt', 'back', 'best', 'grow'], ok = (id, L) => id ? L.filter(t => !/海|汐見/.test(t)) : L;
+const KIND = ['join', 'hurt', 'back', 'grow', 'best'], ok = (id, L) => id ? L.filter(t => !/海|汐見/.test(t)) : L;
 function diary(say, x, id, L, win) {
   const out = [], put = (p, k) => { const T = ok(id, W8.lines(k, p)); if (T.length && out.length < 2 && !out.some(d => d.p === p)) out.push({ p, name: x.name(p), t: say(T) }); }, ev = L.map(r => r.p).concat(x.club(id)).flatMap(p => (x.note[p] || []).map(e => [p, e.k])).filter(e => KIND.includes(e[1]) && (win || e[1] !== 'best')).sort((a, b) => KIND.indexOf(a[1]) - KIND.indexOf(b[1]));
   if (ev[0]) put(...ev[0]); const no = x.no % Math.max(1, L.length); for (const r of [...L.slice(no), ...L.slice(0, no)]) put(r.p, win ? 'win' : 'lose'); return out;
