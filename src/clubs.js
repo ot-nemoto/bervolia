@@ -46,8 +46,8 @@ function diary(say, x, id, L, win) {
   const out = [], put = (p, k) => { const T = ok(id, W8.lines(k, p)); if (T.length && out.length < 2 && !out.some(d => d.p === p)) out.push({ p, name: x.name(p), t: say(T) }); }, ev = L.map(r => r.p).concat(x.club(id)).flatMap(p => (x.note[p] || []).map(e => [p, e.k])).filter(e => KIND.includes(e[1]) && (win || e[1] !== 'best')).sort((a, b) => KIND.indexOf(a[1]) - KIND.indexOf(b[1]));
   if (ev[0]) put(...ev[0]); const no = x.no % Math.max(1, L.length); for (const r of [...L.slice(no), ...L.slice(0, no)]) put(r.p, win ? 'win' : 'lose'); return out;
 }
-function review(W, x) { // x: { table, s, turns, rn }
-  const day = new Set(), n = x.table.length; return x.table.map((t, k) => { const id = t.id, say = chooser(W, id, day), r = k + 1, T = x.turns.filter(z => z.club === id), lead = [`${full(id)}の第${x.s}シリーズは、${t.w}勝${t.l}敗の${r}位で幕を閉じた。`]; if (T.length) lead.push(`新しいシリーズへ向けて、${T.slice(0, 2).map(z => `${z.name}を${x.rn[z.from]}から${x.rn[z.to]}へ`).join('、')}転向させる。`); if (!T.length) lead.push('新しいシリーズも、今の役割のまま戦う方針だ。');
+function review(W, x) { // x: { table, s, turns }
+  const day = new Set(), n = x.table.length; return x.table.map((t, k) => { const id = t.id, say = chooser(W, id, day), r = k + 1, T = x.turns.filter(z => z.club === id), lead = [`${full(id)}の第${x.s}シリーズは、${t.w}勝${t.l}敗の${r}位で幕を閉じた。`]; if (T.length) lead.push(`新しいシリーズへ向けて、${T.slice(0, 2).map(z => `${z.name}を${z.from}から${z.to}へ`).join('、')}転向させる。`); if (!T.length) lead.push('新しいシリーズも、今の役割のまま戦う方針だ。');
     return { id, g: -1, head: r === 1 ? `第${x.s}シリーズを制覇、${t.w}勝${t.l}敗で優勝` : r <= 3 ? `${r}位で第${x.s}シリーズを終える、上位を守る` : r <= 5 ? `第${x.s}シリーズは${r}位、中位から次をうかがう` : `苦しんだ第${x.s}シリーズ、${r}位で終える`, lead, say: id ? say(SEASON[r <= 3 ? 'up' : r <= 5 ? 'mid' : 'low']) : '', boss: id ? C.BOSS[id - 1].name : W.coach.name, diary: [] }; }).sort((a, b) => a.id - b.id);
 }
 module.exports = { title, match, review, chooser, short, full, fill };

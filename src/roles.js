@@ -2,7 +2,7 @@
 // 選手は役割を持たずに生まれ、監督が能力・身長・好みを見て決める。p.role は「今まかされている役割」
 // p.nw: 新しい役割に慣れるまでの残り試合数(総合が1試合分につき .4 下がる) / p.rs: 経験した役割 / p.tn: 最後に転向した周(C.lap) / p.raw: まだどのチームにも使われていない選手
 const { C, VB } = require('./game.js'), { next: R, pick } = require('./random.js');
-const RO = ['S', 'OH', 'MB', 'OP', 'L'], RN = { S: 'セッター', OH: 'アウトサイド', MB: 'ミドル', OP: 'オポジット', L: 'リベロ' }, SN = { atk: 'スパイク', blk: 'ブロック', srv: 'サーブ', rec: 'レシーブ', set: 'トス' };
+const RO = ['S', 'OH', 'MB', 'OP', 'L'], SN = { atk: 'スパイク', blk: 'ブロック', srv: 'サーブ', rec: 'レシーブ', set: 'トス' };
 // 転向に踏み切る条件。NEED: どれだけよくなれば替えるか(新監督 / 汐見 / 相手) / LOSS: 好みのために、チームの力をどこまで落としてよいか
 const NEED = [.5, 1, 1.5], LOSS = 2.5;
 const NEW = 8, BACK = 3, MIN = { S: 2, OH: 4, MB: 3, OP: 2, L: 1 }, clamp = C.clamp, avg = L => L.reduce((a, b) => a + b, 0) / L.length, USE = C.SK.filter(k => k !== 'sta'), mean = p => avg(USE.map(k => p[k])); // USE: 役割の向き不向きに関わる能力
@@ -27,9 +27,9 @@ function assign(p, r) { if (p.role === r) return p; p.role = r; if (!VB.fits(r).
 /* ---------- 転向 ---------- */
 // 理由は、前の役割よりも大事になる能力から説明する。o: 入れ替わる相手。自分は得をしない側なら、相手を生かすためと答える
 const why = (p, r, o) => {
-  if (o && at(p, r) - at(p, p.role) < Math.min(0, at(o, p.role) - at(o, r))) return `${o.name}を${RN[p.role]}で使いたい。その代わりを任せられる選手だから`;
+  if (o && at(p, r) - at(p, p.role) < Math.min(0, at(o, p.role) - at(o, r))) return `${o.name}を${p.role}で使いたい。その代わりを任せられる選手だから`;
   const [k, v] = USE.map(k => [k, (p[k] - mean(p)) * ((C.WT[r][k] || 0) - (C.WT[p.role][k] || 0))]).sort((a, b) => b[1] - a[1])[0], n = `${SN[k]}${Math.round(p[k])}`;
-  return p[k] < mean(p) ? `苦手な${SN[k]}の出番が少ない${RN[r]}で、持ち味を出してほしい` : p.h >= 184 && k === 'blk' ? `${p.h}cmの高さと${n}を、もっと生かしたい` : `${n}を、${RN[r]}でもっと生かしたい`;
+  return p[k] < mean(p) ? `苦手な${SN[k]}の出番が少ない${r}で、持ち味を出してほしい` : p.h >= 184 && k === 'blk' ? `${p.h}cmの高さと${n}を、もっと生かしたい` : `${n}を、${r}でもっと生かしたい`;
 };
 
 // チームの力: 先発の人数分までを満点、控えを少しだけ数える。控えに埋もれた選手を別の役割で生かす動きも、これで測れる
@@ -54,7 +54,7 @@ function review(W, own) {
   return out;
 }
 // 試合に出ると早く慣れる
-function settle(W, tell) { const G = W.G, go = (p, on) => { if (!p.nw) return; p.nw = Math.max(0, p.nw - (on ? 1 : .5)); if (!p.nw) { delete p.nw; p.rs = [...new Set([...(p.rs || []), p.role])]; tell(p.pid, 'turn', `${RN[p.role]}の役割に慣れる。`); } }; G.squad.forEach(p => go(p, p.pl)); G.teams.forEach(T => T.p.forEach((p, i) => go(p, i < 7))); }
+function settle(W, tell) { const G = W.G, go = (p, on) => { if (!p.nw) return; p.nw = Math.max(0, p.nw - (on ? 1 : .5)); if (!p.nw) { delete p.nw; p.rs = [...new Set([...(p.rs || []), p.role])]; tell(p.pid, 'turn', `${p.role}の役割に慣れる。`); } }; G.squad.forEach(p => go(p, p.pl)); G.teams.forEach(T => T.p.forEach((p, i) => go(p, i < 7))); }
 
 C.mold = mold;
-module.exports = { RO, RN, worth, assign, review, settle };
+module.exports = { RO, worth, assign, review, settle };
