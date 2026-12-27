@@ -98,7 +98,7 @@ function lineup(G, prev) {
   C.autoLine(G); const out = [], line = () => first(G);
   if (G.prom && C.by(G, G.prom) && !G.line.includes(G.prom)) { const p = C.by(G, G.prom), s = C.FIT.map((r, i) => i).filter(i => C.FIT[i].includes(p.role)).sort((a, b) => C.ovr(line()[a]) - C.ovr(line()[b]))[0]; C.setLine(G, s, p.n); }
   const now = line(); if (!prev.length) return out;
-  for (const p of now.filter(p => !prev.includes(p.pid))) { const gone = G.squad.find(q => prev.includes(q.pid) && q.role === p.role && !now.includes(q)); const why = p.n === G.prom ? '先発の約束を守った' : gone && gone.out ? `${gone.name}の離脱を受けて` : gone && (gone.c || 0) > .3 ? `疲れの見える${gone.name}を休ませるため` : gone && C.cond(p) - C.cond(gone) >= 5 ? `調子の上がっている${p.name}に任せるため` : '力と周りとの息の合い方を見て決めた'; out.push({ k: 'start', h: `${p.name}を先発に起用`, t: gone ? `${gone.name}に代わっての出場。` : '', why, who: [p.pid, ...(gone ? [gone.pid] : [])] }); }
+  for (const p of now.filter(p => !prev.includes(p.pid))) { const gone = G.squad.find(q => prev.includes(q.pid) && q.role === p.role && !now.includes(q)); const why = p.n === G.prom ? '先発の約束を守った' : gone && gone.out ? `${gone.name}の離脱を受けて` : gone && (gone.c || 0) > .3 ? `疲れの見える${gone.name}を休ませるため` : gone && p.role !== 'S' && C.cond(p) >= 3 && C.cond(p) - C.cond(gone) >= 5 ? `調子の上がっている${p.name}に任せるため` : '力と周りとの息の合い方を見て決めた'; out.push({ k: 'start', h: `${p.name}を先発に起用`, t: gone ? `${gone.name}に代わっての出場。` : '', why, who: [p.pid, ...(gone ? [gone.pid] : [])] }); }
   return out;
 }
 
