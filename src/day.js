@@ -5,10 +5,10 @@ const r1 = v => Math.round(v * 10) / 10, word = s => C.word(s).replace(/(\d+)週
 const birthday = pid => { let h = 7; for (const c of pid + '誕生') h = (h * 33 + c.charCodeAt(0)) >>> 0; return new Date(Date.UTC(2027, 0, 1 + (Math.imul(h, 2654435761) >>> 0) % 365)).toISOString().slice(5, 10); };
 // 監督への信頼。1周ごとに、その時点の順位と、目標に届いているかで動く。15以下でシリーズを終えると退任
 const OUT = 15, judge = (co, rank, ok) => { co.trust = Math.max(0, Math.min(100, co.trust + [8, 6, 2, 0, -3, -4, -7, -9][rank - 1] + (ok ? 2 : -2))); };
-const lapStart = W => { W.meta = { bought: 0, scouted: false }; };
+const lapStart = W => { W.meta = { bought: 0 }; };
 
 function create(name) { // 新しい世界
-  C.E = true; seed(`${name}:はじまり`); const G = C.fresh('endless'); PE.mix(G, name); const W = { sta: 1, sr: 1, mix: { d: '', m: [] }, bg: 1, v: 1, seed: name, no: 0, last: '', seq: 0, G, coach: null, pol: null, polLog: [], coaches: [], prev: [], streak: 0, leagues: [], people: {} };
+  C.E = true; seed(`${name}:はじまり`); const G = C.fresh('endless'); PE.mix(G, name); const W = { cast: { d: '' }, sta: 1, sr: 1, mix: { d: '', m: [] }, bg: 1, v: 1, seed: name, no: 0, last: '', seq: 0, G, coach: null, pol: null, polLog: [], coaches: [], prev: [], streak: 0, leagues: [], people: {} };
   ids(W); L8.ensure(W); W.coach = A.hire(1); G.co = W.coach.type; W.pol = A.makePolicy(G, W.coach, []); lapStart(W); return W;
 }
 // 汐見に来た選手へ通し番号を付ける。移籍しても番号は変わらない
