@@ -109,8 +109,20 @@ const ST = [['m', '試合'], ['pt', '得点'], ['kl', 'スパイク'], ['bk', '�
 const tall = t => { const P = t.players.filter(p => p.first); return (P.reduce((n, p) => n + p.h, 0) / P.length).toFixed(1); };
 const val = (p, k) => k === 'h' ? p.h : k[0] === 's' && k.length === 2 ? Math.round(p.sk[k[1]]) : p.st ? p.st[ST.findIndex(x => x[0] === k)] : 0;
 const since = () => LG.from ? `このシリーズの成績は、第${LG.from}節から集計しています。` : '';
+const cols = () => { const C = view.m === 'sk' ? SV : ST; if (!C.some(c => c[0] === view.k)) view.k = C[view.m === 'sk' ? 0 : 1][0]; return C; };
+const listed = () => (cols(), [...ALL.values()].filter(p => (view.team === '' || p.club === +view.team) && (!view.role || p.role === view.role)).sort((a, b) => val(b, view.k) - val(a, view.k) || b.ovr - a.ovr));
+// 前後の選手。選手一覧から来たとき(window.history.state.list)は一覧の順、それ以外は同じチームの順。端まで行ったら反対の端に戻る
+function around(id) {
+  const p = ALL.get(id); if (!p) return null; let L = (window.history.state || {}).list ? listed() : [], n = `${(cols().find(c => c[0] === view.k) || [])[1]}の順`;
+  if (!L.some(q => q.id === id)) { L = T(p.club).players; n = `${esc(T(p.club).short)}の選手`; }
+  const i = L.findIndex(q => q.id === id), at = d => L[(i + d + L.length) % L.length]; return L.length > 1 ? { n, i, of: L.length, prev: at(-1), next: at(1) } : null;
+}
+const stepBar = a => `<button data-step="prev" aria-label="前の選手、${esc(a.prev.name)}">← ${esc(a.prev.name)}</button><p>${a.n}<b class="num">${a.i + 1} / ${a.of}</b></p><button data-step="next" aria-label="次の選手、${esc(a.next.name)}">${esc(a.next.name)} →</button>`;
+const here = () => decodeURIComponent(location.hash.slice(1));
+// 矢印で移った分は、ブラウザの「戻る」に積まない
+function step(d) { const [k, id] = here().split('/'), a = k === 'p' && around(id); if (!a) return; window.history.replaceState(window.history.state, '', `#p/${a[d].id}`); show().then(() => { const b = $(`[data-step="${d}"]`); if (b) b.focus({ preventScroll: true }); }); }
 function players() {
-  const C = view.m === 'sk' ? SV : ST; if (!C.some(c => c[0] === view.k)) view.k = C[view.m === 'sk' ? 0 : 1][0]; const L = [...ALL.values()].filter(p => (view.team === '' || p.club === +view.team) && (!view.role || p.role === view.role)).sort((a, b) => val(b, view.k) - val(a, view.k) || b.ovr - a.ovr);
+  const C = cols(), L = listed();
   const sel = (k, n, O) => `<label>${n}<select data-sel="${k}">${O.map(([v, t]) => `<option value="${v}" ${String(view[k]) === String(v) ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`;
   return `<section><h2>リーグの全選手</h2><div class="seg" role="group" aria-label="見る数字"><button data-view="sk" aria-pressed="${view.m === 'sk'}">能力</button><button data-view="st" aria-pressed="${view.m === 'st'}">このシリーズの成績</button></div><div class="filters">${sel('team', 'チーム', [['', '全チーム'], ...LG.teams.map(t => [t.id, esc(t.short)])])}${sel('role', '役割', [['', '全役割'], ...Object.entries(RN)])}</div><p class="soft" style="margin:8px 0">${L.length}人。見出しを押すと、その順に並び替えます。${view.m === 'st' ? since() : ''}</p>${view.m === 'sk' ? about() : ''}
   <div class="scroll"><table class="list"><thead><tr><th>選手</th>${C.map(([k, n]) => `<th ${k === view.k ? 'aria-sort="descending"' : ''}><button class="sort" data-sort="${k}">${n}${k === view.k ? '▼' : ''}</button></th>`).join('')}</tr></thead><tbody>${L.map(p => `<tr><td><div class="who">${face(p, mark(p))}<div>${nm(p.id)}<br><span class="soft">${chip(p.club)}${esc(T(p.club).short)}、${RN[p.role]}</span></div></div></td>${C.map(([k]) => `<td class="num${k === view.k ? ' on' : ''}">${val(p, k)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></section>`;
@@ -160,15 +172,17 @@ const history = () => { const L = I.leagues.slice(-12).reverse(); return `<secti
 /* ---------- 切り替え ---------- */
 const TAB = [['', 'リーグ'], ['teams', 'チーム'], ['players', '選手'], ['d', '日報'], ['guide', '手引き']];
 async function show(keep) {
-  const [k, a, b] = decodeURIComponent(location.hash.slice(1)).split('/'), tab = { g: '', p: 'players', t: 'teams', s: 'teams', coach: 'teams' }[k] ?? (k || ''); tip.hidden = true;
+  const was = location.hash, [k, a, b] = here().split('/'), tab = { g: '', p: 'players', t: 'teams', s: 'teams', coach: 'teams' }[k] ?? (k || ''); tip.hidden = true;
   $('#nav').innerHTML = TAB.map(([id, n]) => `<button data-go="${id}" ${id === tab ? 'aria-current="page"' : ''}>${n}</button>`).join('');
   let h; try { h = sealed() && k !== 'guide' && !((/^[gd]$/.test(k) && a && a !== I.last) || (k === 's' && b && b !== I.last)) ? await sealedPage() : await ({ d: () => today(a), s: () => teamDay(a, b), teams, t: () => teamPage(a), players, team: players, p: () => player(a), coach, g: () => league(a), guide: () => GUIDE.page({ RN, LG, I, face, nm, esc, ALL }) }[k] || (() => league()))(); } catch (e) { h = '<p>この記録は見つかりませんでした。上の「リーグ」から、最新のページに戻れます。</p>'; }
+  if (was !== location.hash) return; // 読み込みの間に、ほかのページへ移っていた
+  const near = k === 'p' && !sealed() && around(a); $('#step').hidden = !near; $('#step').innerHTML = near ? stepBar(near) : ''; document.documentElement.style.setProperty('--nav', $('#nav').offsetHeight + 'px');
   $('#main').innerHTML = h; PAPER.fit(); if (!keep) scrollTo(0, 0);
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const s = b.dataset;
   if (s.art) return openArt(ALL.get(s.art)); if (s.close) return big.close(); if (s.jump) return $('#' + s.jump).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
-  if (s.go !== undefined) { if (location.hash.slice(1) === s.go) show(); else location.hash = s.go; }
+  if (s.step) step(s.step); else if (s.go !== undefined) { if (location.hash.slice(1) === s.go) show(); else { const list = /^p\//.test(s.go) && here() === 'players' && !!b.closest('.list'); location.hash = s.go; if (list) window.history.replaceState({ list }, ''); } }
   else if (s.guess) { guess[plus(I.last, 1)] = s.guess; store.set('guess', guess); show(true).then(() => $(`[data-guess="${s.guess}"]`).focus()); }
   else if (s.view || s.sort || s.stats) { if (s.view) view.m = s.view; if (s.sort) view.k = s.sort; if (s.stats) Object.assign(view, { m: 'st', k: 'pt', team: '', role: '' }); store.set('view', view); if (s.stats) { location.hash = 'players'; return; } show(true).then(() => { const q = s.sort ? $(`[data-sort="${s.sort}"]`) : $(`[data-view="${s.view}"]`); if (q) q.focus(); }); }
   else if (s.open) { store.set('open', I.last); show(); }
@@ -176,6 +190,7 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.hide) { store.set('hide', e.target.checked); if (e.target.checked) store.set('open', I.last); show(true).then(() => $('[data-hide]').focus()); return; } const k = e.target.dataset && e.target.dataset.sel; if (!k) return; view[k] = e.target.value; store.set('view', view); show(true).then(() => $(`[data-sel="${k}"]`).focus()); });
 big.addEventListener('click', e => { if (e.target === big) big.close(); }); // 絵の外を押したとき
+addEventListener('keydown', e => { const d = { ArrowLeft: 'prev', ArrowRight: 'next' }[e.key]; if (d && !$('#step').hidden && !big.open && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.target.closest('input,select,textarea,.scroll')) { e.preventDefault(); step(d); } });
 addEventListener('hashchange', () => { big.close(); show(); });
 Promise.all([load('index.json'), load('league.json')]).then(([x, y]) => { I = x; LG = y; const mine = new Map(I.squad.map(p => [p.id, p])); LG.teams.forEach(t => t.players.forEach(p => ALL.set(p.id, { ...p, ...(mine.get(p.id) || {}), club: t.id }))); if (view.team !== '' && !LG.teams[view.team]) view.team = ''; return show(); }).catch(() => { $('#main').innerHTML = '<p>データを読み込めませんでした。少し待ってから、ページを開き直してください。</p>'; });
 // 左下に版を出す。開発のページはアイコンの色も変える。手元では版がないので dev
