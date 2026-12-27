@@ -1,4 +1,4 @@
-// 役割(ポジション)と、全チームの成長。
+// 役割(ポジション)。
 // 選手は役割を持たずに生まれ、監督が能力・身長・好みを見て決める。p.role は「今まかされている役割」
 // p.nw: 新しい役割に慣れるまでの残り試合数(総合が1試合分につき .4 下がる) / p.rs: 経験した役割 / p.tn: 最後に転向した期 / p.raw: まだどのチームにも使われていない選手
 const { C, VB } = require('./game.js'), { next: R, pick } = require('./random.js');
@@ -17,12 +17,12 @@ function mold(G, p, kind, r) {
   const v = q => at(q, r) - .3 * Math.max(0, ...RO.map(x => at(q, x) - at(q, r))); // ほかの役割のほうがずっと向く選手は避ける
   Object.assign(p, Array.from({ length: { young: 2, univ: 4, pro: 7 }[kind] }, one).sort((a, b) => v(b) - v(a))[0], { raw: 1 });
 }
-// 役割を替える。伸びしろは引き継ぎ、向いた役割に移るほど大きく開く
+// 役割を替える
 function change(p, r, s) {
-  const gap = p.pot - C.skill(p), was = p.role, up = at(p, r) - at(p, was), rs = new Set(p.rs || []); if (!p.nw) rs.add(was); p.role = r; p.nw = rs.has(r) ? BACK : NEW; p.rs = [...rs]; p.tn = s; p.pot = Math.round(C.skill(p) + clamp(gap + Math.max(0, up) * .2, 4, 30)); p.fo = C.recommend(p); return was;
+  const was = p.role, rs = new Set(p.rs || []); if (!p.nw) rs.add(was); p.role = r; p.nw = rs.has(r) ? BACK : NEW; p.rs = [...rs]; p.tn = s; return was;
 }
 // まだ使われていない選手の役割を選び直す(獲得する側の監督が決める)
-function assign(p, r) { if (p.role === r) return p; const gap = p.pot - C.skill(p); p.role = r; p.pot = Math.round(C.skill(p) + gap); if (!VB.fits(r).includes(p.tr[0])) p.tr = [pick(VB.fits(r))]; p.fo = C.recommend(p); return p; }
+function assign(p, r) { if (p.role === r) return p; p.role = r; if (!VB.fits(r).includes(p.tr[0])) p.tr = [pick(VB.fits(r))]; return p; }
 
 /* ---------- 転向 ---------- */
 // 理由は、前の役割よりも大事になる能力から説明する。o: 入れ替わる相手。自分は得をしない側なら、相手を生かすためと答える
@@ -56,18 +56,5 @@ function review(W, own) {
 // 試合に出ると早く慣れる
 function settle(W, tell) { const G = W.G, go = (p, on) => { if (!p.nw) return; p.nw = Math.max(0, p.nw - (on ? 1 : .5)); if (!p.nw) { delete p.nw; p.rs = [...new Set([...(p.rs || []), p.role])]; tell(p.pid, 'turn', `${RN[p.role]}の役割に慣れる。`); } }; G.squad.forEach(p => go(p, p.pl)); G.teams.forEach(T => T.p.forEach((p, i) => go(p, i < 7))); }
 
-/* ---------- 相手7チームの毎日の成長 ---------- */
-// リーグの段階で決まる目標の強さ(先発の総合の平均)へ、期の終わりまでに届く速さで伸びる。目標は期ごとに少し変わり、チームの浮き沈みになる
-const goal = (G, T) => 74.2 + (G.rk - 1) * 3.5 + (T.gd || 0);
-const newGoals = G => G.teams.forEach(T => T.gd = clamp((T.gd || 0) * .5 + (R() + R() - 1) * 2.6, -3, 3));
-function grow(G) {
-  const left = G.order.length - G.mi + 1;
-  G.teams.forEach((T, i) => {
-    const day = clamp((goal(G, T) - avg(T.p.slice(0, 7).map(p => at(p, p.role)))) / left, .05, 1.4), up = C.BOSS[i].up, young = C.BOSS[i].young;
-    const f = T.p.map((p, s) => p.hurt ? 0 : C.ageF(p) ** 2 * clamp((p.pot - C.skill(p)) / 10, .2, 1.4) * (.4 + R() * 1.2) * (s < 7 ? 1.1 : .9) * (young && p.age <= 23 ? 1.2 : 1) * (p.nw ? 1.2 : 1)), m = avg(f.slice(0, 7)) || 1;
-    T.p.forEach((p, s) => { if (!f[s]) return; const W = Object.entries(C.WT[p.role]).map(([k, w]) => [k, w * (k === up ? 1.6 : 1) * (p[k] >= C.top(p) ? .05 : 1)]), t = W.reduce((a, x) => a + x[1], 0), use = W.reduce((a, [k, w]) => a + w / t * C.WT[p.role][k], 0); let z = R() * t, k = W[0][0]; for (const [x, w] of W) if ((z -= w) <= 0) { k = x; break; }
-      p[k] = Math.min(Math.max(p[k], C.top(p)), p[k] + Math.min(3, day * f[s] / m / use)); p.pot = Math.max(p.pot, Math.ceil(C.skill(p)) + 1); });
-  });
-}
 C.mold = mold;
-module.exports = { RO, RN, worth, assign, review, settle, grow, newGoals };
+module.exports = { RO, RN, worth, assign, review, settle };

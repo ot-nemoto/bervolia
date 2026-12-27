@@ -13,7 +13,7 @@ function publish(W, day, index) { // 表示用のデータを書き出す
   for (const pid of new Set([...all.keys(), ...Object.keys(note)])) {
     const f = path.join(OUT, 'players', pid + '.json'), at = all.get(pid), p = at && at.p, who = p || W.people[pid]; if (!who) continue; const P = read(f, { id: pid, name: who.name, role: who.role, log: [], ev: [] });
     if (at) P.club = at.club; else delete P.club; if (p) P.role = p.role; if (p && W.people[pid]) W.people[pid].role = p.role;
-    if (p) P.log.push([day.no, day.d, r1(C.ovr(p)), ...C.SK.map(k => r1(p[k]))]); for (const x of note[pid] || []) P.ev.push([day.d, x.k, x.t]); write(f, P);
+    if (p) P.log.push([day.no, day.d, r1(C.ovr(p)), ...C.SK.map(k => r1(p[k]))]); for (const x of note[pid] || []) P.ev.push([day.d, x.k, x.t]); const wk = day.wake.find(x => x.p === pid); if (wk) (P.wk = P.wk || []).push([day.d, wk.t, wk.off]); write(f, P);
   }
   // 去った選手
   for (const [pid, x] of Object.entries(W.people)) if (!now.has(pid) && !x.to) { x.to = day.no; const i = G.teams.findIndex(T => T.p.some(p => p.pid === pid)); x.now = i >= 0 ? VB.FOES[i].short : ''; const f = path.join(OUT, 'players', pid + '.json'), P = read(f, null); if (P) { P.ev.push([day.d, 'leave', i >= 0 ? `${VB.FOES[i].name}へ移籍。` : '退団。']); write(f, P); } } else if (now.has(pid) && x.to) { delete x.to; delete x.now; }
@@ -23,7 +23,7 @@ function summary(W, index) { // 今のチーム
   const G = W.G, T = A.TYPE[W.coach.type], cap = G.cap && C.by(G, G.cap);
   return Object.assign(index, { v: 1, seed: W.seed, last: W.last, no: W.no, s: G.season, rk: G.rk, rkn: C.rankName(G.rk), rkMax: G.rkMax, theme: C.theme(G).slice(0, 2), pt: G.pt, pay: [C.payroll(G), C.cap(G)], phase: G.phase, next: G.phase === 'season' ? null : next(G), table: table(G),
     coach: { name: W.coach.name, type: W.coach.type, n: T.n, d: T.d, trust: W.coach.trust, from: W.coach.from }, pol: W.pol, coaches: W.coaches, leagues: W.leagues, total: G.tot || [0, 0], best: G.best || {}, hall: (G.hall || []).map(h => ({ name: h.name, role: h.role, pt: h.pt, m: h.m, to: h.to })),
-    squad: G.squad.map(p => ({ id: p.pid, name: p.name, nat: p.nat, role: p.role, h: p.h, grow: C.growth(p.age), bd: birthday(p.pid), ovr: r1(C.ovr(p)), pot: Math.round(p.pot + C.lift(p)), sk: C.SK.map(k => r1(p[k])), tr: p.tr.map(t => VB.TRAIT[t][0]), first: G.line.includes(p.n), cap: cap === p, out: p.out ? p.out.k : '', mo: p.mo || 0, lb: p.lb || 0, sp: p.sp || 0, from: W.people[p.pid].from, car: p.car ? { m: p.car.m, pt: p.car.pt, kl: p.car.kl, bk: p.car.bk, ace: p.car.ace, dg: p.car.dg, as: p.car.as, mvp: p.car.mvp } : null })).sort((a, b) => b.first - a.first || b.ovr - a.ovr),
+    squad: G.squad.map(p => ({ id: p.pid, name: p.name, nat: p.nat, role: p.role, h: p.h, bd: birthday(p.pid), ovr: r1(C.ovr(p)), sk: C.SK.map(k => r1(p[k])), tr: p.tr.map(t => VB.TRAIT[t][0]), bg: p.bg || [], first: G.line.includes(p.n), cap: cap === p, out: p.out ? p.out.k : '', mo: p.mo || 0, sp: p.sp || 0, from: W.people[p.pid].from, car: p.car ? { m: p.car.m, pt: p.car.pt, kl: p.car.kl, bk: p.car.bk, ace: p.car.ace, dg: p.car.dg, as: p.car.as, mvp: p.car.mvp } : null })).sort((a, b) => b.first - a.first || b.ovr - a.ovr),
     gone: Object.entries(W.people).filter(([, x]) => x.to).map(([id, x]) => ({ id, name: x.name, role: x.role, from: x.from, to: x.to, now: x.now })).reverse(), trait: Object.fromEntries(Object.values(VB.TRAIT).map(t => [t[0], C.word(t[1])])) });
 }
 // 記録のない選手(汐見以外を記録し始める前からいた選手)に、今の能力を最初の記録として書く
