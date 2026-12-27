@@ -174,7 +174,9 @@ const VB = (() => {
         const bv = bl.length ? bl.reduce((a, b) => a + eff(M, o, P(o, b), 'blk') + (laneG && has(P(o, b), 'read') ? 9 : 0), 0) / bl.length + (bl.length - 1) * 7 : 40;
         const backs = [oq.l, oq.b, front(M.t[o], 0) ? 3 : 0], dv = backs.reduce((a, b) => a + eff(M, o, P(o, b), 'rec'), 0) / 3;
         const pBlk = bl.length ? clamp(.075 + (bv - pow) / 260 + (laneG ? .04 * (M.t[o].guard || 1) : 0), .015, .3) : 0, pErr = clamp(.075 + (g === 1 ? .035 : 0) + hp.f * .04 - (hp.atk - (M.off || 0) - 65) / 600, .03, .2);
-        const pKill = clamp(.37 + (pow - (bv * .5 + dv * .5)) / 130 - (laneG ? .06 * (M.t[o].guard || 1) : 0) + (guard && !laneG ? .035 : 0) + (bl.length ? 0 : .06), .12, .68);
+        // 守りの高さ: ブロックとレシーブの平均。攻撃だけに寄せたチームが強くなりすぎないように、ふつうの高さ(73)との差は1.3倍効かせる
+        const mean = (bv + dv) / 2, wall = bl.length ? 73 + (mean - 73) * 1.3 : mean;
+        const pKill = clamp(.37 + (pow - wall) / 130 - (laneG ? .06 * (M.t[o].guard || 1) : 0) + (guard && !laneG ? .035 : 0) + (bl.length ? 0 : .06), .12, .68);
         add(hp, 'at'); t.lane[lane][0]++; t.hist.push(lane); if (t.hist.length > 20) t.hist.shift(); tire(hp, has(hp, 'iron') ? .01 : .02); bl.forEach(b => tire(P(o, b), .003));
         const spike = (to, d, x = {}) => push({ side, by: hs, act: 'spike', to, h: 0, d, F: x, say: `${hp.name}、打つ！` });
         const u = R();

@@ -35,6 +35,11 @@ try {
     const bare = W => rosters(W).map(T => T.map(({ name, nat, bm, ...p }) => p)); A.deepEqual(bare(W1), bare(A0), '名前と出身国のほかは変わらない');
     for (const x of all(e).filter(x => x.startsWith('site') && !x.includes('replays'))) { const t = fs.readFileSync(path.join(e, x), 'utf8'); for (const [n] of W1.mix.m) A.ok(!t.includes(n), `${x} に前の名前「${n}」が残っている`); }
     A.ok(!W1.mix.m.some(([, n]) => JSON.stringify(A0).includes(n)), '前からある名前とは重ならない'); }
+  // 攻守のつり合い: 同じ量だけ伸ばすなら、大きく育ったとき、攻撃に寄せても役割どおりより強くなりすぎない。守りが育てば、強い攻撃も止められる
+  { const { VB, C } = require('../src/game.js'), RD = require('../src/random.js'), G = require('../src/day.js').create('balance').G, K = ['atk', 'blk', 'rec']; RD.seed('balance');
+    const add = (T, f) => { T.p = T.p.map(p => ({ ...p })); T.p.forEach(f); return T; }, rate = (f, g, n = 400) => { let w = 0; for (let i = 0; i < n; i++) { const t = i % 7, s = i >> 3 & 1, X = add(C.foeTeam(G, t), f), Y = add(C.foeTeam(G, t), g), M = VB.match(s ? Y : X, s ? X : Y, 25, 3); C.offset(M); while (!M.over) VB.rally(M, { serve: 'aim', block: 'read', attack: 'bal', w: M.t[0].w }); w += M.won[s] > M.won[1 - s]; } return w / n; };
+    const spike = p => { p[{ S: 'set', L: 'rec' }[p.role] || 'atk'] += 75; }, role = p => { for (const [k, w] of Object.entries(C.WT[p.role])) p[k] += 75 * w; }, up = (d, ...k) => p => k.forEach(x => p[x] += d), x = rate(spike, role), y = rate(up(50, 'atk'), up(50, 'blk', 'rec')), z = rate(up(50, ...K), up(50, ...K));
+    A.ok(x > .3 && x < .55, `攻撃寄り 対 役割どおり ${x}`); A.ok(y < .2, `攻撃+50 対 守り+50 ${y}`); A.ok(z > .4 && z < .6, `同じだけ伸ばす ${z}`); }
   // 選手の絵: 対応表にある選手の絵と、背景12枚がすべてある
   { const dir = path.join(__dirname, '../site'), ART = new Function(fs.readFileSync(path.join(dir, 'art.js'), 'utf8') + 'return ART;')(), no = Object.values(ART); A.ok(no.length); A.equal(new Set(no).size, no.length); for (const f of [...no.flatMap(n => [`${n}-b`, `${n}-f`]), ...Array.from({ length: 12 }, (_, i) => `bg${i}`)]) A.ok(fs.existsSync(path.join(dir, 'art', f + '.webp')), f); for (const n of Object.keys(ART)) A.ok(!/\s/.test(n), n); }
   // 役割と成長: 転向しても人数がそろい、相手チームの選手も一人ひとり違う伸び方をする
