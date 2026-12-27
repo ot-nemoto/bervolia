@@ -2,7 +2,7 @@
 const VB = { W: (side, x, y, z = 0) => side ? { x: 18 - x, y: 9 - y, z } : { x, y, z } }; // motion.js も使う
 {
 const $ = i => document.getElementById(i), PH = (new URLSearchParams(location.search).get('photo') || '').match(/^(\d+),(\d+)$/), slow = !PH && matchMedia('(prefers-reduced-motion:reduce)').matches; // PH: 紙面の写真として、1つの場面だけを描く
-const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), RN = { S: 'セッター', OH: 'アウトサイド', MB: 'ミドル', OP: 'オポジット', L: 'リベロ' };
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const TERM = {
   serve: ['サーブ', '1点ごとにサーブから始まります。強く打つほど相手は崩れますが、ミスすると相手の得点です。'],
   serveErr: ['サーブミス', 'サーブがネットにかかる、またはコートの外に出ると相手に1点。攻めたサーブの代償です。'],
@@ -154,7 +154,7 @@ let seen = 0;
 function mark() { const lim = anim && anim.done ? at + 1 : at; seen = Math.max(seen, lim); if (shown !== sure()) { flow(); $('seek').value = at; ctl(); } document.querySelectorAll('#flow rect').forEach((q, i) => { const r = D.r[i], z = i < seen, d = z ? r.s[0] - r.s[1] : 0, h = z ? Math.max(3, Math.min(19, Math.abs(d) * 2)) : 6; q.setAttribute('y', z ? d >= 0 ? 20 - h : 20 : 17); q.setAttribute('height', h); q.setAttribute('class', (z ? d > 0 ? 'a' : d < 0 ? 'b' : 'e' : HL.has(i) ? 'h' : '') + (i === at ? ' now' : '')); }); }
 function side() { // 今コートにいる選手と、ここまでの得点。直近の経過
   const i = Math.min(at, D.r.length - 1), upto = anim && anim.done || at >= D.r.length ? i + 1 : i, pt = {}; D.r.slice(0, upto).forEach(r => { const s = r.t[r.t.length - 1], k = r.k[s.d][s.b], h = r.t.slice().reverse().find(x => x.a === 'spike'); let id = null; if (r.m === 'block' || r.m === 'ace') { const q = r.m === 'ace' ? r.t[0] : s; id = q.d + '-' + r.k[q.d][q.b]; } else if (h && h.d === r.w && r.m !== 'attErr' && r.m !== 'serveErr') id = h.d + '-' + r.k[h.d][h.b]; if (id) pt[id] = (pt[id] || 0) + 1; });
-  const k = D.r[i].k; $('crew').innerHTML = [0, 1].map(d => `<div><h3><i class="sw s" style="background:${M.t[d].col}"></i>${esc(M.t[d].short)}</h3><ul>${[...new Set(k[d])].map(j => { const p = M.t[d].p[j], v = pt[d + '-' + j]; return `<li><span class="num">${p.n}</span><span>${esc(p.name)}<small>${RN[p.role]}、${p.h}cm</small></span><b class="num">${v ? v + '点' : ''}</b></li>`; }).join('')}</ul></div>`).join('');
+  const k = D.r[i].k; $('crew').innerHTML = [0, 1].map(d => `<div><h3><i class="sw s" style="background:${M.t[d].col}"></i>${esc(M.t[d].short)}</h3><ul>${[...new Set(k[d])].map(j => { const p = M.t[d].p[j], v = pt[d + '-' + j]; return `<li><span class="num">${p.n}</span><span>${esc(p.name)}<small>${p.role}、${p.h}cm</small></span><b class="num">${v ? v + '点' : ''}</b></li>`; }).join('')}</ul></div>`).join('');
   $('log').innerHTML = D.r.slice(Math.max(0, upto - 6), upto).reverse().map(r => `<li><span class="num">${r.s.join('–')}</span><span>${esc(r.y)}</span></li>`).join('') || '<li><span></span><span>再生すると、ここに経過が出ます。</span></li>';
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; const a = b.dataset.a;

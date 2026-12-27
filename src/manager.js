@@ -2,7 +2,6 @@
 // 後でAI監督に替えるときは、このファイルの判断だけを置き換える。実行はすべてエンジンの関数を通すので、ルール違反は起きない。
 const { VB, C } = require('./game.js'), { next: R, pick } = require('./random.js'), RL = require('./roles.js');
 const SN = { atk: 'スパイク', blk: 'ブロック', srv: 'サーブ', rec: 'レシーブ', set: 'トス' };
-const RN = { S: 'セッター', OH: 'アウトサイド', MB: 'ミドル', OP: 'オポジット', L: 'リベロ' };
 const avg = L => L.length ? L.reduce((a, b) => a + b, 0) / L.length : 0;
 
 /* ---------- 監督本人 ---------- */
@@ -73,11 +72,11 @@ function market(G, coach, pol, meta) {
     const L = [...G.cand.map(p => ({ p, fee: p.fee, from: p.kind === 'young' ? '新人' : 'スカウト', go: () => C.sign(G, p.id) })), ...G.fa.map(p => ({ p, fee: C.faFee(G, p), from: '自由契約', go: () => C.buyFree(G, p.id) })), // ほかのチームの選手は、同じ役割の選手と交換で迎える。力の差が EVEN 以上あると、相手は応じない
       ...G.list.map(x => { const p = G.teams[x.i].p.find(p => p.n === x.n), w = spare(G, p.role)[0], q = w && C.quote(G, x.i, x.n, w.n); return q && !q.why && C.ovr(p) - C.ovr(w) < EVEN ? { p, fee: q.fee, from: VB.FOES[x.i].short, swap: w, go: () => C.buy(G, x.i, x.n, w.n) } : null; }).filter(Boolean)]
       .filter(x => C.room(G.squad, x.p, x.swap)).map(x => ({ ...x, b: bar(x.p, x.fee, C.salary(x.p), x.swap) })).filter(x => x.b).sort((a, b) => b.b.d - a.b.d), x = L[0];
-    if (x) { if (x.b.w) { const w = x.b.w, r = C.sell(G, w.n); if (r) { out.push({ k: 'leave', h: `${w.name}が${r.to ? r.to + 'へ移籍' : '退団'}`, t: r.fee ? `移籍金${r.fee}を得た。` : '', why: `同じ${RN[w.role]}に新しい選手を迎えるため`, who: [w.pid] }); } }
-      if (x.go()) { meta.bought++; const k = POLICY[pol.id].k, q = x.p; out.push(x.swap ? { k: 'trade', h: `${x.swap.name}と${x.from}の${q.name}を交換`, t: x.fee ? `移籍金${x.fee}を払った。` : '', why: `${RN[q.role]}の先発争いを、もっと激しくしたかった`, who: [x.swap.pid], add: q.name } : { k: 'join', h: `${RN[q.role]}の${q.name}を獲得（${x.from}）`, t: `身長${q.h}cm。移籍金は${x.fee}。`, why: q.seen && q.seen !== q.role ? `スカウトの報告は${RN[q.seen]}だったが、監督は${RN[q.role]}で光ると見た` : k && C.WT[q.role][k] && q[k] >= 68 ? `${SN[k]}${Math.round(q[k])}が、「${pol.n}」という方針に合う` : `${RN[q.role]}の層を厚くしたかった`, add: q.name }); } }
+    if (x) { if (x.b.w) { const w = x.b.w, r = C.sell(G, w.n); if (r) { out.push({ k: 'leave', h: `${w.name}が${r.to ? r.to + 'へ移籍' : '退団'}`, t: r.fee ? `移籍金${r.fee}を得た。` : '', why: `同じ${w.role}に新しい選手を迎えるため`, who: [w.pid] }); } }
+      if (x.go()) { meta.bought++; const k = POLICY[pol.id].k, q = x.p; out.push(x.swap ? { k: 'trade', h: `${x.swap.name}と${x.from}の${q.name}を交換`, t: x.fee ? `移籍金${x.fee}を払った。` : '', why: `${q.role}の先発争いを、もっと激しくしたかった`, who: [x.swap.pid], add: q.name } : { k: 'join', h: `${q.role}の${q.name}を獲得（${x.from}）`, t: `身長${q.h}cm。移籍金は${x.fee}。`, why: q.seen && q.seen !== q.role ? `スカウトの報告は${q.seen}だったが、監督は${q.role}で光ると見た` : k && C.WT[q.role][k] && q[k] >= 68 ? `${SN[k]}${Math.round(q[k])}が、「${pol.n}」という方針に合う` : `${q.role}の層を厚くしたかった`, add: q.name }); } }
   }
   // 候補探し。1周に1回
-  if (!meta.scouted && G.mi >= 1 && G.pt > keep + 15 && meta.bought < T.buy) { const role = weakRole(G), kind = T.kind; if (C.search(G, kind, role)) { meta.scouted = true; out.push({ k: 'scout', h: `${RN[role]}の${{ young: '新人', univ: '経験者', pro: '即戦力' }[kind]}を探し始める`, t: '3人の候補が見つかった。', why: `先発の${RN[role]}が、リーグの中で見劣りすると感じた` }); } }
+  if (!meta.scouted && G.mi >= 1 && G.pt > keep + 15 && meta.bought < T.buy) { const role = weakRole(G), kind = T.kind; if (C.search(G, kind, role)) { meta.scouted = true; out.push({ k: 'scout', h: `${role}の${{ young: '新人', univ: '経験者', pro: '即戦力' }[kind]}を探し始める`, t: '3人の候補が見つかった。', why: `先発の${role}が、リーグの中で見劣りすると感じた` }); } }
   trim(G, out); C.fixLine(G); return out;
 }
 
@@ -111,4 +110,4 @@ const play = (G, coach, pol) => { const M = G.M; while (!M.over) { if (M.run <= 
 // 転向を考えるときの好み。シリーズの方針と、監督の信念で決まる
 const roleLike = (coach, pol) => { const o = {}, k = POLICY[pol.id].k; for (const x of TYPE[coach.type].like) if (POLICY[x].k) o[x] = .4; if (k) o[k] = (o[k] || 0) + 1; return o; };
 
-module.exports = { GOAL, roleLike, TYPE, POLICY, SN, RN, hire, makePolicy, answer, market, teach, lineup, play, strength };
+module.exports = { GOAL, roleLike, TYPE, POLICY, SN, hire, makePolicy, answer, market, teach, lineup, play, strength };
