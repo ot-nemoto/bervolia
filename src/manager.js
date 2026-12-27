@@ -14,7 +14,8 @@ const TYPE = {
 };
 const hire = (s, not = '') => { const type = pick(Object.keys(TYPE).filter(t => t !== not)); return { name: `${pick(SEI)} ${pick(MEI)}`, type, trust: 60, from: s }; };
 
-/* ---------- 期ごとの方針 ---------- */
+/* ---------- シリーズごとの方針 ---------- */
+const GOAL = { 1: '優勝', 4: '4位以内', 7: '最下位を避ける' };
 const POLICY = {
   rec: { n: '守りから作る', d: 'まず拾う。レシーブを軸に、粘り勝つチームを目指す', k: 'rec' },
   blk: { n: '壁を築く', d: 'ブロックを軸に、相手の強打を止めるチームを目指す', k: 'blk' },
@@ -30,9 +31,9 @@ function makePolicy(G, coach, log) {
   const last = log[log.length - 1], used = log.slice(-3).map(p => p.id), base = avg(Object.keys(POS).map(k => avg(foes(G).map(P => mean(P, k))) - mean(first(G), k)));
   const T = TYPE[coach.type], lack = k => avg(foes(G).map(P => mean(P, k))) - mean(first(G), k) - base, th = C.theme(G)[2];
   const score = Object.keys(POLICY).map(id => { const k = POLICY[id].k, l = k ? lack(k) : 0; return { id, l, v: (T.like.includes(id) ? 5 - T.like.indexOf(id) : 0) + l * .7 + (k === 'rec' && th.srv > 0 ? 3 : 0) + (last && last.id === id ? (last.ok ? 1 : -6) : used.includes(id) ? -3 : 0) + R() * 5 }; }).sort((a, b) => b.v - a.v)[0];
-  const s = strength(G), goal = s.place <= 3 ? 2 : s.place <= 5 ? 4 : 6, k = POLICY[score.id].k;
-  const why = last && last.id === score.id && last.ok ? '前の期の手応えを信じて続ける' : k && score.l > 1.5 ? `${SN[k]}が、ほかの能力に比べて見劣りする。ここが一番の課題と見た` : T.like.includes(score.id) ? `「${T.d}」という信念に沿った選択` : '今の顔ぶれに一番合うと判断した';
-  return { id: score.id, n: POLICY[score.id].n, d: POLICY[score.id].d, why, goal, goalText: goal === 2 ? '2位以内で昇格' : goal === 4 ? '4位以内' : '6位以内で残留', s: G.season };
+  const s = strength(G), goal = s.place <= 2 ? 1 : s.place <= 5 ? 4 : 7, k = POLICY[score.id].k;
+  const why = last && last.id === score.id && last.ok ? '前のシリーズの手応えを信じて続ける' : k && score.l > 1.5 ? `${SN[k]}が、ほかの能力に比べて見劣りする。ここが一番の課題と見た` : T.like.includes(score.id) ? `「${T.d}」という信念に沿った選択` : '今の顔ぶれに一番合うと判断した';
+  return { id: score.id, n: POLICY[score.id].n, d: POLICY[score.id].d, why, goal, goalText: GOAL[goal], s: G.season };
 }
 
 /* ---------- 出来事への対応 ---------- */
@@ -58,7 +59,7 @@ const EVEN = 5;
 const weakRole = G => ['S', 'OH', 'MB', 'OP', 'L'].map(r => [r, avg(G.teams.flatMap(T => T.p.slice(0, 7).filter(p => p.role === r)).map(C.ovr)) - avg(first(G).filter(p => p.role === r).map(C.ovr)) + R() * 3]).sort((a, b) => b[1] - a[1])[0][0];
 // 長くいる選手ほど手放しにくい。交渉型の監督は、そこを割り切る
 const bond = (coach, p) => Math.min(9, ((p.car && p.car.m) || 0) * .12) * (coach.type === 'deal' ? .5 : 1);
-const spare = (G, role) => G.squad.filter(p => p.role === role && !p.out && p.since < G.season && p.n !== G.cap).sort((a, b) => C.ovr(a) - C.ovr(b));
+const spare = (G, role) => G.squad.filter(p => p.role === role && !p.out && p.since < C.lap(G) && p.n !== G.cap).sort((a, b) => C.ovr(a) - C.ovr(b));
 function trim(G, out) { // 年俸枠を超えていたら、控えを放出する
   for (let g = 0; g < 2 && G.squad.length > 10 && C.payroll(G) > C.cap(G) * 1.05; g++) { const w = G.squad.filter(p => !G.line.includes(p.n) && !p.out && p.n !== G.cap && C.canLeave(G, p.n)).sort((a, b) => b.sal - a.sal)[0]; if (!w) return; const r = C.sell(G, w.n); if (!r) return; out.push({ k: 'leave', h: `${w.name}が${r.to ? r.to + 'へ移籍' : '退団'}`, t: r.fee ? `移籍金${r.fee}を得た。` : '', why: '年俸の合計が上限を超えたための、苦しい決断', who: [w.pid] }); }
 }
@@ -69,7 +70,7 @@ function market(G, coach, pol, meta) {
   if (o) { const p = o.p, star = G.line.includes(p.n) || p.n === G.cap, good = o.give ? taste(o.give, pol) > taste(p, pol) + 1 + bond(coach, p) : o.fee >= C.val(p) * (coach.type === 'deal' ? 1.05 : 1.2);
     if (!o.over && good && (!star || o.give) && G.squad.length > 10) { C.answer(G, 'ok'); if (!C.by(G, p.n) || C.by(G, p.n).pid !== p.pid) out.push({ k: o.give ? 'trade' : 'leave', h: o.give ? `${p.name}と${o.team.short}の${o.give.name}を交換` : `${p.name}が${o.team.short}へ移籍`, t: o.fee ? `移籍金${o.fee}を得た。` : '', why: o.give ? '方針に合う選手を迎える好機と見た' : '出場機会を考え、本人のためにもなると判断した', who: [p.pid], add: o.give ? o.give.name : '' }); }
     else { C.answer(G, 'no'); if (star) out.push({ k: 'refuse', h: `${o.team.short}からの${p.name}獲得の申し込みを断る`, t: `提示額は${o.fee}だった。`, why: 'チームに欠かせない選手だから', who: [p.pid] }); } }
-  // 補強。1期の人数は監督の型で決まる
+  // 補強。1周の人数は監督の型で決まる
   if (meta.bought < T.buy) {
     const bar = (p, fee, sal, swap) => { const W = spare(G, p.role), w = W[0]; if (!w || G.pt < fee + keep) return null; const d = taste(p, pol) - taste(w, pol) - bond(coach, w); if (d < T.gap) return null; const need = !swap && G.squad.length >= 13 || C.payroll(G) + sal > C.cap(G); if (need && (!C.canLeave(G, w.n) || C.payroll(G) - w.sal + sal > C.cap(G))) return null; return { d, w: need && !swap ? w : null }; };
     // まだ使われていない選手は、うちのチームならどこで使うかを監督が決める
@@ -80,7 +81,7 @@ function market(G, coach, pol, meta) {
     if (x) { if (x.b.w) { const w = x.b.w, r = C.sell(G, w.n); if (r) { out.push({ k: 'leave', h: `${w.name}が${r.to ? r.to + 'へ移籍' : '退団'}`, t: r.fee ? `移籍金${r.fee}を得た。` : '', why: `同じ${RN[w.role]}に新しい選手を迎えるため`, who: [w.pid] }); } }
       if (x.go()) { meta.bought++; const k = POLICY[pol.id].k, q = x.p; out.push(x.swap ? { k: 'trade', h: `${x.swap.name}と${x.from}の${q.name}を交換`, t: x.fee ? `移籍金${x.fee}を払った。` : '', why: `${RN[q.role]}の先発争いを、もっと激しくしたかった`, who: [x.swap.pid], add: q.name } : { k: 'join', h: `${RN[q.role]}の${q.name}を獲得（${x.from}）`, t: `身長${q.h}cm。移籍金は${x.fee}。`, why: q.seen && q.seen !== q.role ? `スカウトの報告は${RN[q.seen]}だったが、監督は${RN[q.role]}で光ると見た` : k && C.WT[q.role][k] && q[k] >= 68 ? `${SN[k]}${Math.round(q[k])}が、「${pol.n}」という方針に合う` : `${RN[q.role]}の層を厚くしたかった`, add: q.name }); } }
   }
-  // 候補探し。期に1回
+  // 候補探し。1周に1回
   if (!meta.scouted && G.mi >= 1 && G.pt > keep + 15 && meta.bought < T.buy) { const role = weakRole(G), kind = T.kind; if (C.search(G, kind, role)) { meta.scouted = true; out.push({ k: 'scout', h: `${RN[role]}の${{ young: '新人', univ: '経験者', pro: '即戦力' }[kind]}を探し始める`, t: '3人の候補が見つかった。', why: `先発の${RN[role]}が、リーグの中で見劣りすると感じた` }); } }
   trim(G, out); C.fixLine(G); return out;
 }
@@ -110,7 +111,7 @@ function tactics(M) {
 }
 const play = (G, coach, pol) => { const M = G.M; while (!M.over) { if (M.run <= -(coach.type === 'fire' ? 3 : 4)) VB.timeout(M, 0); VB.rally(M, tactics(M)); if (M.setOver && !M.over) { C.autoMid(M); VB.nextSet(M); } } return M; };
 
-// 転向を考えるときの好み。期の方針と、監督の信念で決まる
+// 転向を考えるときの好み。シリーズの方針と、監督の信念で決まる
 const roleLike = (coach, pol) => { const o = {}, k = POLICY[pol.id].k; for (const x of TYPE[coach.type].like) if (POLICY[x].k) o[x] = .4; if (k) o[k] = (o[k] || 0) + 1; return o; };
 
-module.exports = { roleLike, TYPE, POLICY, SN, RN, hire, makePolicy, answer, practice, market, teach, lineup, play, strength };
+module.exports = { GOAL, roleLike, TYPE, POLICY, SN, RN, hire, makePolicy, answer, practice, market, teach, lineup, play, strength };

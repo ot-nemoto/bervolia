@@ -6,8 +6,7 @@
   // 相手は全チーム12人。0〜6が先発(ROLESの並び)、7〜11が控え。同じ役割どうしでだけ入れ替わる
   const BENCH = ['S', 'OH', 'MB', 'OP', 'L'], first = T => T.p.slice(0, 7), power = T => avg(first(T).map(ovr));
   const level = s => Math.min(7.2, (s - 1) * 1.4); // 年ごとのリーグ全体の底上げ
-  C.lv = (G, d = 0) => C.E ? (G.rk - 1) * 2.4 - 3 : level(G.season + d); // エンドレスではランクで決まる
-  C.capE = (rk, eq) => (eq ? 146 + (rk - 1) * 6 : 112) + (rk - 1) * 14 + Math.max(0, rk - 6) * 10;
+  C.lv = (G, d = 0) => C.E ? -3 : level(G.season + d); // エンドレスでは変わらない
 
   /* ---------- 準備 ---------- */
   function newTeam(G, i) {
@@ -58,7 +57,7 @@
     const add = p => { p.id = ++G.uid; G.fa.push(p); }; add(hire(G, -1, pick(['S', 'OH', 'OH', 'MB', 'OP', 'L']), ri(58, 69) + C.lv(G) * .6, ri(23, 31)));
     const all = G.teams.flatMap((T, i) => T.p.filter(p => !p.hurt).map(p => ({ i, n: p.n }))); G.list = []; while (G.list.length < 3) { const x = pick(all); if (!G.list.some(y => y.i === x.i)) G.list.push(x); }
   }
-  C.week = G => { if (G.mi === 0) G.poach = 0; refresh(G); G.offer = null;
+  C.week = G => { if (G.mi % G.order.length === 0) G.poach = 0; refresh(G); G.offer = null;
     if (R() < .3) { // 相手どうしの交換
       // 双方の監督の好みに一番合う組み合わせ
       const T = Array.from({ length: 12 }, () => { const N = G.teams.length, i = ri(0, N - 1), j = (i + ri(1, N - 1)) % N, s = ri(0, 11), a = G.teams[i].p[s], b = G.teams[j].p[s], t = C.BOSS; return { i, j, s, a, b, v: t[i].taste(b) - t[i].taste(a) + t[j].taste(a) - t[j].taste(b) }; }).filter(x => Math.abs(ovr(x.a) - ovr(x.b)) < 6 && x.v > 0 && !x.a.hurt && !x.b.hurt && C.room(G.teams[x.i].p, x.b, x.a) && C.room(G.teams[x.j].p, x.a, x.b)).sort((x, y) => y.v - x.v)[0]; if (T) { const { i, j, s, a, b } = T; place(G, i, s, b); place(G, j, s, a); G.list = G.list.filter(x => at(G, x.i, x.n)); G.news.push(`${nm(i)}の${a.name}と${nm(j)}の${b.name}（${ROLES[a.role]}）が、交換で移籍しました。`); } }
@@ -74,7 +73,7 @@
   const promise = p => ovr(p) + (C.E ? 0 : Math.max(0, p.pot - skill(p)) * .5); // 若手は伸びしろも見て残す(エンドレスには伸びしろがない)
   Object.assign(C, { place, promise, tidy, worst: (G, i, r) => weakest(G, i, r) });
   const suitor = (G, p) => G.teams.map((_, i) => [i, ovr(p) - ovr(G.teams[i].p[weakest(G, i, p.role, true)]) + (likes(i, p) ? 4 : 0)]).filter(x => C.room(G.teams[x[0]].p, p) && x[1] > (likes(x[0], p) ? 4 : 0)).sort((a, b) => b[1] - a[1]);
-  const sellable = (G, p) => !p.out && !p.bye && p.since < G.season;
+  const sellable = (G, p) => !p.out && !p.bye && p.since < C.lap(G);
   function offer(G) {
     const p = pick(G.squad.filter(p => sellable(G, p)).sort((a, b) => val(b) - val(a)).slice(0, 5)); if (!p) return; const t = suitor(G, p).slice(0, 3); if (!t.length) return; const i = pick(t)[0];
     const g = G.teams[i].p.filter(q => q.role === p.role && !q.hurt && C.room(G.squad, q, p) && val(p) * 1.1 - val(q) >= 5), swap = g.length && R() < .5 ? pick(g) : null; if (!swap && !C.canLeave(G, p.n)) return;
@@ -127,7 +126,7 @@
     const old = T.p[s], x = hire(G, i, old.role, ovr(old)); if (!better(x, old)) return; const q = place(G, i, s, x);
     out.push(`${nm(i)}：${B.n}の${B.name}監督が、${old.name}に代えて${ROLES[q.role]}の${q.name}（${q.h}cm）を獲得`);
   }
-  // 期に1人、リーグの中で一番見劣りする役割に新しい選手を迎える(汐見の補強と同じ機会を、ほかのチームにも)
+  // 1周に1人、リーグの中で一番見劣りする役割に新しい選手を迎える(汐見の補強と同じ機会を、ほかのチームにも)
   function reinforce(G, i, out) {
     const all = G.teams.flatMap(first), v = (P, r) => avg(P.filter(p => p.role === r).map(ovr)), role = BENCH.map(r => [r, v(all, r) - v(first(G.teams[i]), r) + R() * 3]).sort((a, b) => b[1] - a[1])[0][0];
     const x = hire(G, i, role, 60), s = weakest(G, i, role), old = G.teams[i].p[s]; if (!better(x, old)) return; const q = place(G, i, s, x); out.push(`${nm(i)}：${ROLES[role]}の${q.name}（${q.h}cm）を補強。${old.name}は退団`);
@@ -139,9 +138,9 @@
   C.likes = likes;
 
   /* ---------- オフシーズン ---------- */
-  C.offseason = G => { // 終わった季節の処理。戻り値は主な動き
+  C.offseason = (G, mid) => { // 終わった季節(mid: シリーズの途中の、1周)の処理。戻り値は主な動き
     const out = [], next = C.lv(G, 1); G.offer = null; G.fa = []; G.list = [];
-    if (C.E) { G.teams.forEach((T, i) => { C.rescale(G, T); tidy(G, i); recolor(G, i, out); reinforce(G, i, out); }); stars(G, out); if (G.eq) { if (!C.mold) G.teams.forEach((T, i) => { T.p.forEach(p => C.fitSum(G, p)); tidy(G, i); }); G.cand.forEach(p => { const gap = p.pot - skill(p); C.fitSum(G, p); p.pot = Math.round(skill(p) + gap); }); } return out; }
+    if (C.E) { G.teams.forEach((T, i) => { if (!mid || !C.mold) C.rescale(G, T); tidy(G, i); recolor(G, i, out); reinforce(G, i, out); }); stars(G, out); if (G.eq) { if (!C.mold) G.teams.forEach((T, i) => { T.p.forEach(p => C.fitSum(G, p)); tidy(G, i); }); G.cand.forEach(p => { const gap = p.pot - skill(p); C.fitSum(G, p); p.pot = Math.round(skill(p) + gap); }); } return out; }
     G.teams.forEach((T, i) => {
       // 目標の戦力を上回るチームほど伸びを抑え、リーグ全体が際限なく強くなるのを防ぐ
       const goal = T.base + next, damp = clamp(1 - (power(T) - goal) / 3, 0, 1);

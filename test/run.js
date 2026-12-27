@@ -6,7 +6,7 @@ try {
   day(a, '2027-01-01'); day(b, '2027-01-01'); const s1 = fs.readFileSync(a + '/data/state.json', 'utf8');
   A.match(day(a, '2027-01-01'), /終わっています/); A.equal(fs.readFileSync(a + '/data/state.json', 'utf8'), s1, '同じ日に2回動かしても進まない');
   for (let i = 2; i <= 9; i++) day(a, `2027-01-0${i}`); day(b, '2027-01-09'); A.deepEqual(J(b, 'data/state.json'), J(a, 'data/state.json'), '休んだ日をまとめて進めても、毎日進めたときと同じ結果になる'); A.deepEqual(J(b, 'site/data/index.json'), J(a, 'site/data/index.json'));
-  const I = J(a, 'site/data/index.json'); A.equal(I.days.length, 9); A.equal(I.days[7].kind, 'review'); A.equal(I.days[8].s, 2); for (const p of [...I.squad, ...I.gone]) A.ok(J(a, `site/data/players/${p.id}.json`).log.length); A.ok(!/undefined|NaN/.test(JSON.stringify(I)));
+  const I = J(a, 'site/data/index.json'); A.equal(I.days.length, 9); A.equal(I.days[7].kind, 'match'); A.equal(I.days[8].w, 9); for (const p of [...I.squad, ...I.gone]) A.ok(J(a, `site/data/players/${p.id}.json`).log.length); A.ok(!/undefined|NaN/.test(JSON.stringify(I)));
   A.throws(() => day(a, 'x'), /日付/);
   const L = J(a, 'site/data/league.json'), D = J(a, 'site/data/days/2027-01-03.json'), F = L.teams.flatMap(t => t.players); A.equal(L.teams.length, 8); A.equal(new Set(F.map(p => p.id)).size, F.length); A.equal(D.games.length, 4); A.equal(new Set(D.games.flatMap(g => [g.a, g.b])).size, 8, '毎日8チームすべてが1試合ずつ');
   for (const x of I.days) A.ok(!/総合/.test(JSON.stringify(J(a, `site/data/days/${x.d}.json`))), '総合力の数字は記事に出さない');
@@ -50,7 +50,7 @@ try {
     for (let i = 0; i < 80; i++) { const was = new Map(all().map(p => [p.pid, own(p)])), d = run(W, plus('2027-01-01', i)); got += d.wake.length;
       for (const p of all()) { A.ok((p.bg || []).length <= 4); if (was.has(p.pid)) A.deepEqual(own(p), was.get(p.pid), '特性のほかでは、能力は変わらない'); }
       for (const x of d.wake.filter(x => x.off !== false)) { const p = all().find(p => p.pid === x.p); if (p) A.ok(p.bg.some(t => t[0] === x.t[0] && t[1] === x.t[1])); A.ok(d.note[x.p].some(e => e.t.includes('特性'))); }
-      if (d.kind === 'review') { turns += d.turns.length; for (const t of d.turns) A.notEqual(t.from, t.to); continue; }
+      turns += d.turns.length; for (const t of d.turns) A.notEqual(t.from, t.to); if (d.kind === 'review') continue;
       W.G.teams.forEach(T => { A.equal(T.p.length, 12); T.p.slice(0, 7).forEach((p, s) => A.equal(p.role, ['S', 'OH', 'MB', 'OP', 'OH', 'MB', 'L'][s])); }); }
     A.ok(turns > 3, '監督が選手を転向させる'); A.ok(got > 80 * 96 * .05 * .8 && got < 80 * 96 * .05 * 1.2, `目覚めた人数 ${got}`); }
   // 特性の引き方: 割合が決めたとおりで、5つ目からは一番低いものより高いときだけ入れ替わる
@@ -67,6 +67,20 @@ try {
     const W = create('mood'), G = W.G; run(W, D(0)); const p = G.teams[2].p[3], q = C.foeTeam(G, 2).p[3], th = C.theme(G)[2]; delete p.nw; A.ok(Math.abs(C.foeTeam(G, 2).p[3].atk - p.atk - C.org(G) - (th.atk || 0) - CD.wave('mood', p.pid, D(0))) < 1e-9); const o = G.squad.find(p => p.n === G.line[1]); A.ok(Math.abs(C.ownTeam(G).p[1].rec - o.rec + (o.nw || 0) * .4 - (th.rec || 0) - CD.wave('mood', o.pid, D(0))) < 1e-9);
     A.equal(Object.keys(W.cd.v).length, 96); for (const id in W.cd.v) A.ok(Number.isFinite(W.cd.v[id])); }
   for (const p of J(a, 'site/data/league.json').teams.flatMap(t => t.players)) { A.equal(p.cd.length, 4); A.equal(J(a, `site/data/players/${p.id}.json`).log.at(-1)[8], p.cd[0]); } A.ok(D.paper.hot.every(x => x.p && x.name));
+  // シリーズ: 総当たり4周の28試合と総括の日。どの2チームも4回ずつ当たり、優勝は、残りを全部勝っても追いつけなくなった日に1度だけ決まる
+  { const { create, run } = require('../src/day.js'), { plus } = require('../src/daily.js'), { C } = require('../src/game.js'), W = create('series'), key = g => [g.a, g.b].sort().join('-'); let at = 0;
+    for (let s = 1; s <= 2; s++) { const n = {}, w = Array(8).fill(0); let champ = null, was = new Set();
+      for (let i = 1; i <= 28; i++) { const d = run(W, plus('2027-01-01', at++)); A.deepEqual([d.kind, d.s, d.w], ['match', s, i]); for (const g of d.games) { n[key(g)] = (n[key(g)] || 0) + 1; A.ok(!was.has(key(g)), '同じ組み合わせが2日続かない'); w[g.won[0] > g.won[1] ? g.a : g.b]++; } was = new Set(d.games.map(key));
+        const top = Math.max(...w), id = w.indexOf(top), done = i === 28 || w.every((v, k) => k === id || v + 28 - i < top); A.equal(!!d.champ, done && !champ, `${s}-${i}`); if (d.champ) { champ = d.champ; A.equal(champ.left, 28 - i); if (i < 28) A.equal(champ.id, id); A.equal(d.paper.type, 'champ'); A.ok(d.paper.big.includes(d.lg.head.split('が')[0])); A.match(d.clubs[champ.id].head, /優勝決定/); A.match(d.lg.head, /優勝/); }
+        A.ok(!/undefined|NaN|市民リーグ|昇格を|降格|\{\w\}/.test(JSON.stringify(d))); if (i % 7) A.equal(d.turns.length, 0); }
+      A.equal(Object.keys(n).length, 28); A.ok(Object.values(n).every(v => v === 4), 'どの2チームも4回ずつ'); const d = run(W, plus('2027-01-01', at++)), x = W.leagues[s - 1]; A.equal(d.kind, 'review'); A.equal(x.w + x.l, 28); A.equal(d.table.reduce((a, t) => a + t.w, 0), 112); A.equal(x.champ, d.table[0].name); A.ok(d.table[0].name.includes(d.paper.big.split(/[がの優]/)[0])); A.equal(W.G.season, s + 1); }
+    A.equal(C.lap(W.G), 9);
+    // ページのデータ: シリーズの終わりをまたいで書き出せる
+    const o = tmp(); try { for (const x of ['2027-01-01', '2027-01-14', '2027-01-28', '2027-01-30']) day(o, x); const I = J(o, 'site/data/index.json'); A.equal(I.days[28].kind, 'review'); A.equal(I.days[29].s, 2); A.equal(I.leagues.length, 1); for (const x of I.days) { const p = J(o, `site/data/days/${x.d}.json`).paper; A.ok(p.big && p.sub && p.kick && p.lead.length > 2 && p.say.length); A.ok(!/undefined|NaN|\{\w\}/.test(JSON.stringify(p))); } } finally { fs.rmSync(o, { recursive: true }); } }
+  // 7試合で1期だったころのデータ: 期の途中でも、総括を待つ日でも、終わった試合を1周目として続く。同じ日にもう一度動かしても変わらない
+  for (const n of [3, 7]) { const o = tmp(), f = o + '/data/state.json', read = () => fs.readFileSync(f, 'utf8'); try { day(o, '2027-01-01'); day(o, `2027-01-0${n}`); const W = JSON.parse(read()), G = W.G, won = JSON.stringify(G.rounds); delete W.sr; G.rk = G.rkMax = 1; Object.assign(W.pol, { goal: 2, goalText: '2位以内で昇格' });
+      if (n === 7) { G.phase = 'season'; G.mi = 6; G.end = { rank: 1 }; G.hist = [{ s: 1, rank: 1, n: 7, w: 5, rk: 1 }]; } fs.writeFileSync(f, JSON.stringify(W)); day(o, `2027-01-0${n}`); const s = read(), X = JSON.parse(s); A.equal(X.G.mi, n); A.equal(X.G.phase, 'prep'); A.equal(X.G.hist.length, 0); A.equal(JSON.stringify(X.G.rounds), won); A.equal(X.pol.goalText, '優勝'); A.ok(!('rk' in X.G)); A.equal(J(o, 'site/data/league.json').next.length, 4);
+      day(o, `2027-01-0${n}`); A.equal(read(), s); day(o, `2027-01-0${n + 1}`); const I = J(o, 'site/data/index.json'); A.deepEqual([I.days[n].kind, I.days[n].s, I.days[n].w], ['match', 1, n + 1]); } finally { fs.rmSync(o, { recursive: true }); } }
   // 今日の分が終わった後に新しい版が届いても、更新は止まらず、データはその日のうちに直る
   { const o = tmp(), f = o + '/data/state.json', read = () => fs.readFileSync(f, 'utf8'), sk = W => [W.G.squad, ...W.G.teams.map(T => T.p)].flat().map(p => [p.pid, p.atk, p.blk, p.srv, p.rec, p.set]); try {
     day(o, '2027-01-01'); const W = JSON.parse(read()); delete W.bg; W.coach.type = W.G.co = 'dev'; W.pol.id = 'young'; W.G.squad[0].tr = ['hard']; W.G.teams[0].p[0].tr = ['late']; fs.writeFileSync(f, JSON.stringify(W));

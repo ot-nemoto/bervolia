@@ -1,6 +1,6 @@
 // 役割(ポジション)。
 // 選手は役割を持たずに生まれ、監督が能力・身長・好みを見て決める。p.role は「今まかされている役割」
-// p.nw: 新しい役割に慣れるまでの残り試合数(総合が1試合分につき .4 下がる) / p.rs: 経験した役割 / p.tn: 最後に転向した期 / p.raw: まだどのチームにも使われていない選手
+// p.nw: 新しい役割に慣れるまでの残り試合数(総合が1試合分につき .4 下がる) / p.rs: 経験した役割 / p.tn: 最後に転向した周(C.lap) / p.raw: まだどのチームにも使われていない選手
 const { C, VB } = require('./game.js'), { next: R, pick } = require('./random.js');
 const RO = ['S', 'OH', 'MB', 'OP', 'L'], RN = { S: 'セッター', OH: 'アウトサイド', MB: 'ミドル', OP: 'オポジット', L: 'リベロ' }, SN = { atk: 'スパイク', blk: 'ブロック', srv: 'サーブ', rec: 'レシーブ', set: 'トス' };
 // 転向に踏み切る条件。NEED: どれだけよくなれば替えるか(新監督 / 汐見 / 相手) / LOSS: 好みのために、チームの力をどこまで落としてよいか
@@ -43,11 +43,11 @@ function plan(P, like, s, need, lone) {
     if (lone && n(a.role) > MIN[a.role]) for (const r of RO) if (r !== a.role && n(r) <= MIN[r]) L.push([[a, r]]); }
   const x = L.map(m => ({ m, v: F(m, V) - base })).filter(x => F(x.m, V0) > base0 - LOSS).sort((a, b) => b.v - a.v)[0]; return x && x.v >= need ? x.m : null;
 }
-// 相手の監督の好み。これに、期ごとに変わる「今期の課題」が1つ加わる
+// 相手の監督の好み。これに、1周ごとに変わる課題が1つ加わる
 const BOSS = [{ rec: .8 }, { blk: .8 }, { atk: .8 }, { set: .5, srv: .5 }, { srv: .9 }, {}, {}];
-// 期の区切りに、全チームの監督が転向を考える。own: { like, fresh(新監督か) }。戻り値は転向した選手
+// 1周の区切りに、全チームの監督が転向を考える。own: { like, fresh(新監督か) }。戻り値は転向した選手
 function review(W, own) {
-  const G = W.G, s = G.season, out = [], go = (club, m) => m.map((x, i) => why(x[0], x[1], m[1 - i] && m[1 - i][0])).forEach((t, i) => { const [p, r] = m[i], o = m[1 - i], from = change(p, r, s); out.push({ p: p.pid, name: p.name, club, from, to: r, back: p.nw === BACK, why: t, with: o ? o[0].name : '' }); });
+  const G = W.G, s = C.lap(G), out = [], go = (club, m) => m.map((x, i) => why(x[0], x[1], m[1 - i] && m[1 - i][0])).forEach((t, i) => { const [p, r] = m[i], o = m[1 - i], from = change(p, r, s); out.push({ p: p.pid, name: p.name, club, from, to: r, back: p.nw === BACK, why: t, with: o ? o[0].name : '' }); });
   for (let i = 0; i < (own.fresh ? 2 : 1); i++) { const m = plan(G.squad, own.like, s, own.fresh ? NEED[0] : NEED[1], true); if (m) go(0, m); }
   G.squad.forEach(p => p.bm = p.bm || {}); if (out.length) C.autoLine(G);
   G.teams.forEach((T, i) => { const like = { ...BOSS[i] }, k = pick(C.SK); like[k] = (like[k] || 0) + 1; const m = plan(T.p, like, s, NEED[2], false); if (!m) return; go(i + 1, m); const [a, b] = m.map(x => T.p.indexOf(x[0])); [T.p[a], T.p[b]] = [T.p[b], T.p[a]]; C.tidy(G, i); }); // 並びの前から7人が先発なので、場所も入れ替える
