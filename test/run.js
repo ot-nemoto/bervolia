@@ -35,8 +35,8 @@ try {
     const bare = W => rosters(W).map(T => T.map(({ name, nat, bm, ...p }) => p)); A.deepEqual(bare(W1), bare(A0), '名前と出身国のほかは変わらない');
     for (const x of all(e).filter(x => x.startsWith('site') && !x.includes('replays'))) { const t = fs.readFileSync(path.join(e, x), 'utf8'); for (const [n] of W1.mix.m) A.ok(!t.includes(n), `${x} に前の名前「${n}」が残っている`); }
     A.ok(!W1.mix.m.some(([, n]) => JSON.stringify(A0).includes(n)), '前からある名前とは重ならない'); }
-  // 選手の絵: 対応表にある選手の絵と、8チームの背景がすべてある
-  { const dir = path.join(__dirname, '../site'), ART = new Function(fs.readFileSync(path.join(dir, 'art.js'), 'utf8') + 'return ART;')(), no = Object.values(ART); A.ok(no.length); A.equal(new Set(no).size, no.length); for (const f of [...no.flatMap(n => [`${n}-b`, `${n}-f`]), ...L.teams.map(t => `bg${t.id}`)]) A.ok(fs.existsSync(path.join(dir, 'art', f + '.webp')), f); for (const n of Object.keys(ART)) A.ok(!/\s/.test(n), n); }
+  // 選手の絵: 対応表にある選手の絵と、背景12枚がすべてある
+  { const dir = path.join(__dirname, '../site'), ART = new Function(fs.readFileSync(path.join(dir, 'art.js'), 'utf8') + 'return ART;')(), no = Object.values(ART); A.ok(no.length); A.equal(new Set(no).size, no.length); for (const f of [...no.flatMap(n => [`${n}-b`, `${n}-f`]), ...Array.from({ length: 12 }, (_, i) => `bg${i}`)]) A.ok(fs.existsSync(path.join(dir, 'art', f + '.webp')), f); for (const n of Object.keys(ART)) A.ok(!/\s/.test(n), n); }
   // 役割と成長: 転向しても人数がそろい、相手チームの選手も一人ひとり違う伸び方をする
   { const { create, run } = require('../src/day.js'), { plus } = require('../src/daily.js'), W = create('role'), sum = p => p.atk + p.blk + p.srv + p.rec + p.set, need = { S: 2, OH: 3, MB: 3, OP: 2, L: 1 }; let turns = 0;
     for (let i = 0; i < 80; i++) { const was = new Map(W.G.teams.flatMap(T => T.p.map(p => [p.pid, sum(p)]))), d = run(W, plus('2027-01-01', i)); if (d.kind === 'review') { turns += d.turns.length; for (const t of d.turns) A.notEqual(t.from, t.to); continue; }

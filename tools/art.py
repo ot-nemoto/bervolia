@@ -2,7 +2,7 @@
 """選手の絵を縮めて site/art/ に取り込み、選手名との対応 site/art.js を書く。Pillow が要る(pip install pillow)。
 
 使い方: python3 tools/art.py <絵のフォルダー>
-「膝上/HD/番号_選手名.png」(1024×1536、背景は透明)をすべて探す。前に取り込んだ選手は、同じ番号のまま絵だけを入れ替える。
+「膝上/352x528/番号_選手名.png」(352×528、背景は透明)をすべて探す。前に取り込んだ選手は、同じ番号のまま絵だけを入れ替える。
 001-b.webp: 膝上の絵 / 001-f.webp: 顔(膝上の絵から切り抜く)
 """
 import json
@@ -18,20 +18,20 @@ def convert(job):
     from PIL import Image
     src, no = job
     im = Image.open(src).convert('RGBA')
-    if im.size != (1024, 1536):
-        raise ValueError(f'{src}: 大きさが 1024×1536 ではありません')
-    top, s = im.getchannel('A').getbbox()[1], 420
+    if im.size != (352, 528):
+        raise ValueError(f'{src}: 大きさが 352×528 ではありません')
+    top, s = im.getchannel('A').getbbox()[1], 144
     save = lambda x, k: x.save(SITE / 'art' / f'{no}-{k}.webp', quality=82, method=4)
-    save(im.crop((120, 0, 904, 1536)).resize((490, 960), Image.LANCZOS), 'b')
-    save(im.crop((282, top - 22, 282 + s, top - 22 + s)).resize((168, 168), Image.LANCZOS), 'f')
+    save(im, 'b')
+    save(im.crop((97, top - 8, 97 + s, top - 8 + s)), 'f')
 
 
 def main(folder):
     out = SITE / 'art.js'
     art = json.loads(out.read_text('utf-8')[len(HEAD):].rstrip().rstrip(';')) if out.exists() else {}
-    files = sorted(Path(folder).glob('**/膝上/HD/*_*.png'))
+    files = sorted(Path(folder).glob('**/膝上/352x528/*_*.png'))
     if not files:
-        raise SystemExit('膝上/HD/番号_選手名.png が見つかりません')
+        raise SystemExit('膝上/352x528/番号_選手名.png が見つかりません')
     (SITE / 'art').mkdir(exist_ok=True)
     jobs = []
     for f in files:

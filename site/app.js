@@ -10,7 +10,10 @@ const link = t => { const L = [...ALL.values(), ...I.gone.filter(p => !ALL.has(p
 
 // 選手の絵。b: ひざ上 / f: 顔。名前で探し、絵のない選手は影の形にする。名前がすぐ横にあるので、読み上げには出さない
 const SHADE = '<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="38" r="19"/><path d="M12 100c2-26 18-36 38-36s36 10 38 36z"/></svg>', pic = (p, k) => { const n = ART[p.name.replace(' ', '')]; return n ? `<img src="art/${n}-${k}.webp" alt="" loading="lazy">` : SHADE; };
-const face = p => p && T(p.club) ? `<span class="face" style="--t:${T(p.club).col}">${pic(p, 'f')}</span>` : '', poster = p => `<div class="poster" style="background-image:url(art/bg${p.club}.webp)">${pic(p, 'b')}</div>`;
+// 絵のある選手は、押すと大きな絵が開く
+const zoom = (p, c, st, h) => ART[p.name.replace(' ', '')] ? `<button class="${c}" style="${st}" data-art="${p.id}" aria-label="${esc(p.name)}の絵を大きく見る">${h}</button>` : `<span class="${c}" style="${st}">${h}</span>`, bg = p => `background-image:url(art/bg${p.club}.webp)`;
+const face = p => p && T(p.club) ? zoom(p, 'face', `--t:${T(p.club).col}`, pic(p, 'f')) : '', poster = p => zoom(p, 'poster', bg(p), pic(p, 'b'));
+const big = $('#big'), openArt = p => { big.setAttribute('aria-label', `${p.name}の絵`); big.innerHTML = `<div class="poster" style="${bg(p)}">${pic(p, 'b')}</div><button data-close="1" aria-label="閉じる">×</button>`; big.showModal(); };
 
 /* ---------- グラフ ---------- */
 function line(pts, o) { // pts: [横の値, 縦の値, 吹き出し]。1系列の折れ線
@@ -91,7 +94,7 @@ function players() {
 const about = () => `<details><summary>身長の見方</summary><p>身長が高いと、スパイクとブロックで有利です。低い選手には、素早さなどの利点があります。</p><p>どの能力が大事かは、役割で違います。</p></details>`;
 async function player(id) {
   const P = await load(`players/${id}.json`), p = person(id) || { name: P.name, role: P.role, tr: [] }, now = !!p.sk, L = P.log, g = skill, title = SK[g], pts = L.map(l => [l[0], l[3 + g], `${sd(l[1])}　${title} ${l[3 + g]}`]), mid = L[Math.floor(L.length / 2)], xs = L.length > 2 ? [[L[0][0], sd(L[0][1])], [mid[0], sd(mid[1])], [L[L.length - 1][0], sd(L[L.length - 1][1])]] : L.map(l => [l[0], sd(l[1])]), a = L[0], z = L[L.length - 1];
-  return `<div><button data-go="players">← 選手一覧</button></div><section${now ? ' class="pro"' : ''}>${now ? poster(p) : ''}<div><h2 style="font-size:28px">${esc(P.name)}</h2><p>${now ? `${tm(p.club)}の${RN[p.role]}${p.nat ? `、${esc(p.nat)}出身` : ''}、身長${p.h}cm、${esc(p.grow)}${p.bd ? `、誕生日${+p.bd.slice(0, 2)}月${+p.bd.slice(3)}日` : ''}` : `${RN[P.role]}。今はリーグを離れています。`}</p>${now ? `<ul style="margin-top:8px">${p.tr.map(t => `<li><span class="tag">${esc(t)}</span>${esc(I.trait[t])}</li>`).join('')}</ul>` : ''}${p.nw ? `<p style="margin-top:8px">${RN[p.role]}に転向したばかり。あと${p.nw}試合ほどで慣れ、力を出しきれるようになります。</p>` : ''}${now ? `<dl class="facts">${SK.map((n, i) => `<div><dt>${n}</dt><dd class="num">${Math.round(p.sk[i])}</dd></div>`).join('')}</dl>` : ''}</div></section>
+  return `<div><button data-go="players">← 選手一覧</button></div><section${now ? ' class="pro"' : ''}>${now ? poster(p) : ''}<div><h2 style="font-size:28px">${esc(P.name)}</h2><p>${now ? `${tm(p.club)}の${RN[p.role]}${p.nat ? `、${esc(p.nat)}出身` : ''}、身長${p.h}cm、${esc(p.grow)}${p.bd ? `、誕生日${+p.bd.slice(0, 2)}月${+p.bd.slice(3)}日` : ''}` : `${RN[P.role]}。今はリーグを離れています。`}</p>${now ? `<ul style="margin-top:8px">${p.tr.map(t => `<li><span class="tag">${esc(t)}</span>${esc(I.trait[t])}</li>`).join('')}</ul>` : ''}${p.nw ? `<p style="margin-top:8px">${RN[p.role]}に転向したばかり。あと${p.nw}試合ほどで慣れ、力を出しきれるようになります。</p>` : ''}</div>${now ? `<dl class="facts">${SK.map((n, i) => `<div><dt>${n}</dt><dd class="num">${Math.round(p.sk[i])}</dd></div>`).join('')}</dl>` : ''}</section>
   <div class="cols"><div><section><h2>成長の記録</h2><div class="seg" role="group" aria-label="見る能力">${SK.map((n, i) => `<button data-skill="${i}" aria-pressed="${i === g}">${n}</button>`).join('')}</div>${L.length > 1 ? line(pts, { x: xs, label: `${title}の移り変わり。${a[3 + g]}から${z[3 + g]}` }) : '<p>グラフは、2日分の記録がたまると表示されます。</p>'}<p class="soft">${sd(a[1])}の${a[3 + g]}から、${sd(z[1])}の${z[3 + g]}へ。${p.lb ? `これまでに限界突破${p.lb}回。` : ''}</p>
   <details><summary>能力の表</summary><table><thead><tr><th>能力</th><th>${sd(a[1])}</th><th>${sd(z[1])}</th><th>差</th></tr></thead><tbody>${SK.map((n, i) => { const v = z[3 + i] - a[3 + i]; return `<tr><td>${n}</td><td class="num">${a[3 + i]}</td><td class="num">${z[3 + i]}</td><td class="num">${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(1)}</td></tr>`; }).join('')}</tbody></table></details></section>
   ${now && !p.car && p.c ? `<section><h2>通算の成績</h2><dl class="facts">${ST.map(([, n], i) => `<div><dt>${n}</dt><dd class="num">${p.c[i]}</dd></div>`).join('')}</dl></section>` : ''}${now && p.car ? `<section><h2>汐見での通算</h2><dl class="facts">${[['試合', 'm'], ['得点', 'pt'], ['ブロック', 'bk'], ['エース', 'ace'], ['好守', 'dg'], ['アシスト', 'as'], ['MVP', 'mvp']].map(([n, k]) => `<div><dt>${n}</dt><dd class="num">${p.car[k]}</dd></div>`).join('')}</dl></section>` : ''}</div>
@@ -140,6 +143,7 @@ async function show(keep) {
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const s = b.dataset;
+  if (s.art) return openArt(ALL.get(s.art)); if (s.close) return big.close();
   if (s.go !== undefined) { if (location.hash.slice(1) === s.go) show(); else location.hash = s.go; }
   else if (s.guess) { guess[plus(I.last, 1)] = s.guess; store.set('guess', guess); show(true).then(() => $(`[data-guess="${s.guess}"]`).focus()); }
   else if (s.view || s.sort || s.stats) { if (s.view) view.m = s.view; if (s.sort) view.k = s.sort; if (s.stats) Object.assign(view, { m: 'st', k: 'pt', team: '', role: '' }); store.set('view', view); if (s.stats) { location.hash = 'players'; return; } show(true).then(() => { const q = s.sort ? $(`[data-sort="${s.sort}"]`) : $(`[data-view="${s.view}"]`); if (q) q.focus(); }); }
@@ -147,7 +151,8 @@ document.addEventListener('click', e => {
   else if (s.skill) { skill = +s.skill; show(true).then(() => $(`[data-skill="${s.skill}"]`).focus()); }
 });
 document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.hide) { store.set('hide', e.target.checked); if (e.target.checked) store.set('open', I.last); show(true).then(() => $('[data-hide]').focus()); return; } const k = e.target.dataset && e.target.dataset.sel; if (!k) return; view[k] = e.target.value; store.set('view', view); show(true).then(() => $(`[data-sel="${k}"]`).focus()); });
-addEventListener('hashchange', () => show());
+big.addEventListener('click', e => { if (e.target === big) big.close(); }); // 絵の外を押したとき
+addEventListener('hashchange', () => { big.close(); show(); });
 Promise.all([load('index.json'), load('league.json')]).then(([x, y]) => { I = x; LG = y; const mine = new Map(I.squad.map(p => [p.id, p])); LG.teams.forEach(t => t.players.forEach(p => ALL.set(p.id, { ...p, ...(mine.get(p.id) || {}), club: t.id }))); if (view.team !== '' && !LG.teams[view.team]) view.team = ''; $('#top').innerHTML = `<h1>女子バレーリーグ日報</h1><p>第${I.s}期 ${esc(I.rkn)}　${I.no}日目　${md(I.last)}更新</p>`; return show(); }).catch(() => { $('#main').innerHTML = '<p>データを読み込めませんでした。少し待ってから、ページを開き直してください。</p>'; });
 // 左下に版を出す。開発のページはアイコンの色も変える。手元では版がないので dev
 fetch('version.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : { v: 'dev' }).catch(() => ({ v: 'dev' })).then(({ v }) => { $('#ver').textContent = v; if (/dev/.test(v)) { const l = $('link[rel=icon]'); l.href = l.getAttribute('href').replace('%230c6f73', '%23b8431a'); } });
