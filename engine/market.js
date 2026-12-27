@@ -18,7 +18,7 @@
   function bench(G, i) { const T = G.teams[i]; for (let s = T.p.length; s < 12; s++) { const role = BENCH[s - 7], top = Math.min(...first(T).filter(p => p.role === role).map(ovr)); put(G, i, s, hire(G, i, role, top - ri(4, 10), ri(18, 27))); T.p[s].bd = 30; } tidy(G, i); }
   // 強い順に先発へ。僅差では替えず、けが人(hurt: あと何週か)は外す。正セッターが替わると連係は下がる
   function tidy(G, i) {
-    const P = G.teams[i].p, v = (p, s) => ovr(p) + (s < 7 ? 1.5 : 0) - (p.hurt ? 99 : 0), was = P[0].name;
+    const P = G.teams[i].p, v = (p, s) => ovr(p) + C.lean(p) + (s < 7 ? 1.5 : 0) - (p.hurt ? 99 : 0), was = P[0].name;
     for (const r of ['S', 'OH', 'MB', 'OP', 'L']) { const at = P.map((_, s) => s).filter(s => P[s].role === r), L = at.map(s => [P[s], v(P[s], s)]).sort((a, b) => b[1] - a[1]).map(x => x[0]); if (L.some((p, k) => (at[k] < 7) !== (P.indexOf(p) < 7))) { const Q = L.slice(); at.forEach((s, k) => P[s] = Q[k]); } }
     if (P[0].name !== was) P.forEach(p => p.bd = Math.min(p.bd, 30));
   }
