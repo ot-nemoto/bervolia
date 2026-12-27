@@ -69,7 +69,7 @@ try {
   // 体力: 試合で減り、一晩で決めた割合だけ戻る。疲れは試合の能力から引き、監督は疲れた選手を休ませる
   { const SM = require('../src/stamina.js'), L8 = require('../src/league.js'), { C } = require('../src/game.js'), { create, run } = require('../src/day.js'), D = i => new Date(Date.UTC(2027, 0, 1 + i)).toISOString().slice(0, 10), W = create('sta'), G = W.G; let rests = 0, low = 0;
     for (const p of L8.rosters(G).flat()) A.equal(C.sum(p), 360, '新しい選手の能力の合計は360');
-    for (let i = 0; i < 40; i++) { const was = new Map([...L8.world(G)].map(([id, x]) => [id, { hp: SM.left(x.p), club: x.club }])), d = run(W, D(i)); rests += d.decide.filter(x => x.k === 'rest').length; A.equal(W.hp.d, D(i));
+    for (let i = 0; i < 40; i++) { const was = new Map([...L8.world(G)].map(([id, x]) => [id, { hp: SM.left(x.p), club: x.club }])), d = run(W, D(i)); rests += d.decide.filter(x => x.k === 'rest').length; for (const x of d.decide.filter(x => x.k === 'rest' || x.k === 'start')) A.equal(new Set(x.who).size, x.who.length, '同じ選手が2回出ない'); A.equal(W.hp.d, D(i));
       for (const [id, { p, club }] of L8.world(G)) { const v = W.hp.v[id], b = was.get(id), h = SM.left(p); A.ok(h > 0 && h <= 1); if (h < .7) low++; if (!v || !b || b.club !== club) continue; A.ok(v[1] >= 0 && v[1] <= v[0]); if (club) A.equal(v[0], Math.round(b.hp * 100)); A.ok(Math.abs(h - Math.min(1, (v[0] - v[1]) / 100 + SM.REST + C.cond(p) * SM.WAVE)) < .012, `${v} → ${h}`); }
       if (d.kind === 'match') for (const g of d.games) g.st.forEach((L, k) => { for (const x of L) if (x[1] > 3) A.ok(W.hp.v[x[0]][1] > 0 || W.hp.v[x[0]][0] === 0, '得点した選手は体力が減る'); }); }
     A.ok(rests > 5, `休ませた日 ${rests}`); A.ok(low > 20, `疲れた選手 ${low}`);

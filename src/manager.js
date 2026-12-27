@@ -92,10 +92,10 @@ function teach(G) {
 /* ---------- 先発 ---------- */
 // rested: 前の試合で、疲れのために先発を外した選手。休みと復帰は毎日のようにあるので、休みだけを1件にまとめる
 function lineup(G, prev, rested = []) {
-  C.autoLine(G); const out = [], tired = [], line = () => first(G);
+  C.autoLine(G); const out = [], tired = [], used = new Set(), line = () => first(G);
   if (G.prom && C.by(G, G.prom) && !G.line.includes(G.prom)) { const p = C.by(G, G.prom), s = C.FIT.map((r, i) => i).filter(i => C.FIT[i].includes(p.role)).sort((a, b) => C.ovr(line()[a]) - C.ovr(line()[b]))[0]; C.setLine(G, s, p.n); }
   const now = line(); if (!prev.length) return out;
-  for (const p of now.filter(p => !prev.includes(p.pid))) { const gone = G.squad.find(q => prev.includes(q.pid) && q.role === p.role && !now.includes(q)); if (gone && !gone.out && p.n !== G.prom && C.worn(gone) >= 6 && C.worn(gone) - C.worn(p) >= 3) { tired.push([gone, p]); continue; } if (rested.includes(p.pid) && p.n !== G.prom) continue; const why = p.n === G.prom ? '先発の約束を守った' : gone && gone.out ? `${gone.name}の離脱を受けて` : gone && p.role !== 'S' && C.cond(p) >= 3 && C.cond(p) - C.cond(gone) >= 5 ? `調子の上がっている${p.name}に任せるため` : '力と周りとの息の合い方を見て決めた'; out.push({ k: 'start', h: `${p.name}を先発に起用`, t: gone ? `${gone.name}に代わっての出場。` : '', why, who: [p.pid, ...(gone ? [gone.pid] : [])] }); }
+  for (const p of now.filter(p => !prev.includes(p.pid))) { const gone = G.squad.find(q => prev.includes(q.pid) && q.role === p.role && !now.includes(q) && !used.has(q)); used.add(gone); if (gone && !gone.out && p.n !== G.prom && C.worn(gone) >= 6 && C.worn(gone) - C.worn(p) >= 3) { tired.push([gone, p]); continue; } if (rested.includes(p.pid) && p.n !== G.prom && !(gone && gone.out)) continue; const why = p.n === G.prom ? '先発の約束を守った' : gone && gone.out ? `${gone.name}の離脱を受けて` : gone && p.role !== 'S' && C.cond(p) >= 3 && C.cond(p) - C.cond(gone) >= 5 ? `調子の上がっている${p.name}に任せるため` : '力と周りとの息の合い方を見て決めた'; out.push({ k: 'start', h: `${p.name}を先発に起用`, t: gone ? `${gone.name}に代わっての出場。` : '', why, who: [p.pid, ...(gone ? [gone.pid] : [])] }); }
   if (tired.length) out.push({ k: 'rest', h: `${tired.map(x => x[0].name).join('、')}を休ませる`, t: `代わりに${tired.map(x => x[1].name).join('、')}が先発する。`, why: '疲れをためず、長いシリーズを戦い抜くため', who: tired.flat().map(p => p.pid) });
   rested.splice(0, 99, ...tired.map(x => x[0].pid), ...rested.filter(id => !now.some(p => p.pid === id))); return out;
 }
