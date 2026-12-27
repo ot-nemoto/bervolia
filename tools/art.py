@@ -19,7 +19,7 @@ def convert(job):
     src, no = job
     im = Image.open(src).convert('RGBA')
     if im.size != (1024, 1536):
-        raise SystemExit(f'{src}: 大きさが 1024×1536 ではありません')
+        raise ValueError(f'{src}: 大きさが 1024×1536 ではありません')
     top, s = im.getchannel('A').getbbox()[1], 420
     save = lambda x, k: x.save(SITE / 'art' / f'{no}-{k}.webp', quality=82, method=4)
     save(im.crop((120, 0, 904, 1536)).resize((490, 960), Image.LANCZOS), 'b')
