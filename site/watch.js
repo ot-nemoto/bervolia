@@ -1,7 +1,7 @@
 // 試合の再生。記録(data/replays/日付-番号.json.gz)を読み、監督記と同じコート、同じ動きで描く
 const VB = { W: (side, x, y, z = 0) => side ? { x: 18 - x, y: 9 - y, z } : { x, y, z } }; // motion.js も使う
 {
-const $ = i => document.getElementById(i), PH = (new URLSearchParams(location.search).get('photo') || '').match(/^(\d+),(\d+)$/), slow = !PH && matchMedia('(prefers-reduced-motion:reduce)').matches; // PH: 紙面の写真として、1つの場面だけを描く
+const $ = i => document.getElementById(i), slow = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const TERM = {
   serve: ['サーブ', '1点ごとにサーブから始まります。強く打つほど相手は崩れますが、ミスすると相手の得点です。'],
@@ -29,7 +29,7 @@ const rally = i => { const r = D.r[i], F = f => Object.fromEntries(f.flatMap((x,
 const cv = $('cv'), c = cv.getContext('2d'); let W = 0, H = 0, k = 1, dk = .5, ox = 0, oy = 0, bg = null, dpr = 1;
 const S = (x, y, z = 0) => { const s = .84 + .16 * y / 9; return [ox + (x - 9) * k * s, oy + y * dk * k * (.92 + .08 * y / 9) - z * k * s, s * k]; };
 function size() {
-  W = cv.clientWidth; if (!W) return; dpr = PH ? 2.5 : Math.min(2, devicePixelRatio || 1); k = Math.min(W / 21, 40); dk = W < 600 ? .85 : .52; oy = 5.4 * k; ox = W / 2; H = Math.round(oy + 9 * dk * k + 1.9 * k);
+  W = cv.clientWidth; if (!W) return; dpr = Math.min(2, devicePixelRatio || 1); k = Math.min(W / 21, 40); dk = W < 600 ? .85 : .52; oy = 5.4 * k; ox = W / 2; H = Math.round(oy + 9 * dk * k + 1.9 * k);
   cv.style.height = H + 'px'; cv.width = W * dpr; cv.height = H * dpr; bg = document.createElement('canvas'); bg.width = cv.width; bg.height = cv.height; const b = bg.getContext('2d'); b.scale(dpr, dpr);
   const poly = (p, f) => { b.beginPath(); p.forEach(q => b.lineTo(q[0], q[1])); b.closePath(); b.fillStyle = f; b.fill(); }, rows = 8, top = oy - .9 * k;
   let g = b.createLinearGradient(0, 0, 0, top); g.addColorStop(0, '#04262b'); g.addColorStop(1, '#0d5a5f'); b.fillStyle = g; b.fillRect(0, 0, W, H);
@@ -163,18 +163,13 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-a]')
   else if (a.startsWith('set')) jump(D.r.findIndex(r => r.n === +a[3])); });
 $('seek').addEventListener('input', e => jump(+e.target.value));
 document.addEventListener('keydown', e => { if (/INPUT|BUTTON/.test(e.target.tagName)) return; if (e.key === ' ') { e.preventDefault(); $('ctl').querySelector('.go').click(); } });
-// 写真: i 点目の k 番目の接触(スパイク)の直後まで進めて止め、打つ選手のまわりを切り取る
-function photo(i, k) {
-  size(); jump(i, false); on = true; play(); for (let g = 0; g < 6000 && !(anim.i === k && anim.t >= .035); g++) { anim.t += 1 / 120; if (!anim.done && anim.t >= anim.r.steps[anim.i].d) step(); draw(g / 120, 1 / 120); }
-  if (anim.i !== k) throw Error('photo'); const f = anim.from, a = S(f.x, f.y, f.z), w = 330, h = 236, x = Math.max(0, Math.min(W - w, a[0] - w * (anim.r.steps[k].side ? .38 : .62))), y = Math.max(0, Math.min(H - h, a[1] - h * .32)), o = document.createElement('canvas'); o.width = w * 3; o.height = h * 3; o.getContext('2d').drawImage(cv, x * dpr, y * dpr, w * dpr, h * dpr, 0, 0, o.width, o.height); o.style.cssText = 'display:block;width:100%'; document.body.replaceChildren(o); document.body.className = 'photo';
-}
 function loop(ms) {
   const now = ms / 1000, dt0 = Math.min(.05, now - last), dt = dt0 * sp; last = now;
   if (anim && on) { anim.t += dt * .95; if (call) call.t += dt; if (anim.done) { if (anim.t > 1.6) finish(); } else if (anim.t >= anim.r.steps[anim.i].d) step(); }
   if (bg) draw(now, anim ? on ? dt : 0 : dt0); requestAnimationFrame(loop);
 }
 async function open() {
-  if (!/^\d{4}-\d\d-\d\d-\d+$/.test(ID)) throw Error('id'); $('back').href = './#g/' + ID.slice(0, 10);
+  if (!/^\d{4}-\d\d-\d\d-\d+$/.test(ID)) throw Error('id');
   const r = await fetch(`data/replays/${ID}.json.gz`); if (!r.ok) throw Error(r.status); const b = await r.arrayBuffer(), u = new Uint8Array(b);
   if (u[0] === 0x1f && u[1] === 0x8b) { if (!window.DecompressionStream) throw Error('old'); return new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).json(); }
   return JSON.parse(new TextDecoder().decode(b));
@@ -184,8 +179,8 @@ open().then(x => {
   D = x; M = { t: x.t.map(t => ({ ...t, p: t.p.map(q => ({ n: q[0], name: q[1], role: q[2], h: q[3], atk: q[4], id: q[5], f: 0, mo: 0 })) })) };
   // 見どころ: セットの最後の3点、長いラリー、同点からの勝ち越しが続く終盤
   const val = D.r.map((r, i) => { const p = prev(i), m = Math.max(...r.s), T = r.n === D.bo ? Math.min(15, D.target) : D.target; return (i > lastOf(r.n) - 3 ? 20 : 0) + r.t.length * .8 + (r.m === 'block' ? 3 : 0) + (r.m === 'ace' ? 2 : 0) + (Math.abs(p[0] - p[1]) <= 1 && m > T - 5 ? 5 : 0); });
-  HL = new Set(val.map((v, i) => [v, i]).sort((a, b) => b[0] - a[0]).slice(0, 20).map(q => q[1])); document.title = `${x.t[0].short}対${x.t[1].short}の観戦`; $('when').textContent = `${+x.d.slice(5, 7)}月${+x.d.slice(8)}日　${x.rkn} 第${x.w}節`; $('bar').hidden = false; $('body').hidden = false; if (PH) { cv.style.width = '1100px'; flow(); return (document.fonts ? document.fonts.load('700 20px "Barlow Condensed"', '0123456789').catch(() => 0) : Promise.resolve()).then(() => photo(+PH[1], +PH[2])); } flow(); jump(0, false); size();
+  HL = new Set(val.map((v, i) => [v, i]).sort((a, b) => b[0] - a[0]).slice(0, 20).map(q => q[1])); document.title = `${x.t[0].short}対${x.t[1].short}の観戦`; $('when').textContent = `${+x.d.slice(5, 7)}月${+x.d.slice(8)}日　${x.rkn} 第${x.w}節`; $('bar').hidden = false; $('body').hidden = false; flow(); jump(0, false); size();
   const ro = new ResizeObserver(() => { if (cv.clientWidth !== W) size(); }); ro.observe(cv); if (document.fonts) document.fonts.ready.then(size); requestAnimationFrame(loop);
-}).catch(e => { if (PH) return parent.postMessage('photo-ng', location.origin); $('say').textContent = e.message === 'old' ? 'お使いのブラウザでは観戦できません。新しい版に更新してください。' : 'この試合の記録は見つかりませんでした。左上のリンクから日報に戻れます。'; });
+}).catch(e => { $('say').textContent = e.message === 'old' ? 'お使いのブラウザでは観戦できません。新しい版に更新してください。' : 'この試合の記録は見つかりませんでした。左上のリンクからリーグに戻れます。'; });
 fetch('version.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : { v: 'dev' }).catch(() => ({ v: 'dev' })).then(x => { const v = $('ver'); if (v) v.textContent = x.v; });
 }
