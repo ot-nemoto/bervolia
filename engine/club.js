@@ -1,5 +1,6 @@
 // クラブ運営：選手の体調・スカウト・リーグ戦。画面に依存しない。Gはそのまま保存できるJSON。
 const CLUB = ((VB) => {
+  const LAPS = 4; // 毎日版の1シリーズは、総当たりを何周するか
   const R = Math.random, ri = (a, b) => a + Math.floor(R() * (b - a + 1)), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), pick = a => a[R() * a.length | 0];
   const SK = ['atk', 'blk', 'srv', 'rec', 'set'];
   const WT = { S: { set: .5, rec: .15, srv: .15, blk: .1, atk: .1 }, OH: { atk: .4, rec: .3, srv: .15, blk: .15 }, MB: { blk: .45, atk: .35, srv: .2 }, OP: { atk: .5, blk: .25, srv: .25 }, L: { rec: .85, set: .15 } };
@@ -28,9 +29,9 @@ const CLUB = ((VB) => {
     if (s >= 0) { const c = G.squad.filter(q => !q.out && FIT[s].includes(q.role) && !G.line.includes(q.n)).sort((a, b) => slotVal(b, s) - slotVal(a, s))[0]; if (c) G.line[s] = c.n; else autoLine(G); } return true; }
   function comeBack(G, p) { G.news.push(p.out.k === 'teach' ? `${p.name}が伝授を終えて、チームに戻りました。` : `${p.name}がけがから復帰しました。`); delete p.out; }
   // 相手は名簿(G.teams)の選手 + 組織力(節が進むほど上がる)。連係は bd に1つだけ持つ
-  const rounds = G => G.order.length, org = G => .6 + G.mi * 2 / (rounds(G) - 1) + (G.bo === 3 ? .8 : 0);
+  const rounds = G => G.order.length * (api.E ? LAPS : 1), lap = G => api.E ? (G.season - 1) * LAPS + Math.floor(G.mi / G.order.length) + 1 : G.season, org = G => .6 + G.mi * 2 / (rounds(G) - 1) + (G.bo === 3 ? .8 : 0);
   const foeTeam = (G, i) => { const up = org(G), th = api.E ? api.theme(G)[2] : {}, T = G.teams[i], s = T.p[0].n; return { ...VB.FOES[i], note: api.note(G, i), p: T.p.map(p => { const q = { ...p, f: 0, st: {}, bm: { [s]: p.bd } }; raw(q); SK.forEach(k => q[k] += up + (th[k] || 0)); return q; }) }; };
-  const foeId = G => G.order[G.mi];
+  const foeId = G => G.order[G.mi % G.order.length];
   // エンドレスの高いランクでは、両チームから同じだけ引いて計算する
   const offset = M => { if (api.E) { const L = [...M.t[0].p.slice(0, 7), ...M.t[1].p.slice(0, 7)]; M.off = Math.max(0, L.reduce((a, p) => a + ovr(p), 0) / 14 - 74); } };
   function newMatch(G) { const o = ownTeam(G), M = VB.match(o, foeTeam(G, foeId(G)), G.target, G.bo); offset(M); M.t[0].p.forEach((p, i) => p.f = (o.p[i].c || 0) * .6); return M; }
@@ -84,7 +85,7 @@ const CLUB = ((VB) => {
   function inspect(G, id) { const p = G.cand.find(x => x.id === id); if (!p || p.lv > 1 || G.pt < 5) return false; G.pt -= 5; p.lv++; return true; }
   const MAX = 14;
   function sign(G, id) { const p = G.cand.find(x => x.id === id); if (!p || !api.room(G.squad, p) || block(G, p.fee, salary(p))) return null; G.pt -= p.fee; G.cand = G.cand.filter(x => x !== p); join(G, p); return p; }
-  function join(G, p) { let n = 3; while (by(G, n)) n++; const q = { ...p, n, f: 0, c: 0, mo: 0, st: {}, bm: {}, since: G.season, sal: salary(p) }; ['id', 'kind', 'lv', 'left', 'off', 'fee', 'bd', 'ex', 'pl', 'out', 'xp', 'pass', 'star', 'hurt', 'heir', 'yr', 'ypt', 'raw', 'seen'].forEach(k => delete q[k]); G.squad.push(q); return q; }
+  function join(G, p) { let n = 3; while (by(G, n)) n++; const q = { ...p, n, f: 0, c: 0, mo: 0, st: {}, bm: {}, since: lap(G), sal: salary(p) }; ['id', 'kind', 'lv', 'left', 'off', 'fee', 'bd', 'ex', 'pl', 'out', 'xp', 'pass', 'star', 'hurt', 'heir', 'yr', 'ypt', 'raw', 'seen'].forEach(k => delete q[k]); G.squad.push(q); return q; }
   const legal = S => { const c = r => S.filter(p => r.includes(p.role)).length; return c(['S']) >= 1 && c(['MB']) >= 2 && c(['L']) >= 1 && c(['OH', 'OP']) >= 3; };
   // 先発に欠けや役割違いがあれば組み直す(背番号は新入団選手に再利用されるため、役割も確かめる)
   const fixLine = G => { if (!G.line.every((n, s) => { const p = by(G, n); return p && !p.out && FIT[s].includes(p.role); })) autoLine(G); };
@@ -98,8 +99,9 @@ const CLUB = ((VB) => {
   // 1試合の記録 [チームA, チームB, 得点A, 得点B, セットA, セットB]。旧データはセットなし
   const setsOf = x => x.length > 4 ? [x[4], x[5]] : x[2] > x[3] ? [1, 0] : [0, 1], wonA = x => { const s = setsOf(x); return s[0] > s[1]; };
   const total = M => M.sets && M.sets.length ? M.sets.reduce((a, s) => [a[0] + s[0], a[1] + s[1]], [0, 0]) : M.sc;
+  const spin = (o, r) => { const a = o.slice().reverse(), n = a.length; return a.map((_, i) => a[(i - r % n + n) % n]); }; // 総当たりの組み合わせ。r: 何節目か(0から)
   function record(G, r, sc, won) {
-    const a = G.order.slice().reverse(), b = a.map((_, i) => a[(i - r + a.length) % a.length]), n = a.length, out = [[0, b[n - 1] + 1, sc[0], sc[1], ...(won || [])]];
+    const n = G.order.length, b = spin(G.order, r), out = [[0, b[n - 1] + 1, sc[0], sc[1], ...(won || [])]];
     for (let i = 0; i < (n - 1) / 2; i++) { const x = b[i], y = b[n - 2 - i]; const w = R() < 1 / (1 + Math.exp((power(G, y) - power(G, x)) / 3)), bo = won && G.bo === 3, full = bo && R() < .4, A = [0, 0], q = (i, t) => { A[i] += t; A[1 - i] += ri(Math.round(t * .6), t - 2); }, W = w ? 0 : 1;
       q(W, 25); if (bo) q(W, full ? 15 : 25); if (full) q(1 - W, 25); const a2 = bo ? 2 : 1, b2 = full ? 1 : 0; out.push([x + 1, y + 1, ...A, w ? a2 : b2, w ? b2 : a2]); }
     G.rounds[r] = out;
@@ -124,7 +126,11 @@ const CLUB = ((VB) => {
   const PRIZE = [80, 60, 45, 35, 30, 25, 20, 15];
   const pay = (G, w) => api.E ? (w ? 18 : 11) : rounds(G) > 5 ? (w ? 18 : 11) : w ? 24 : 15; // 1試合の収入。試合数が増えた分、1回あたりは少なめ
   function nextWeek(G) { G.M = null; G.news = []; G.hurt = []; G.ev = null; G.squad.forEach(p => { if (p.out && --p.out.w <= 0) comeBack(G, p); if (p.mo && R() < .55) p.mo -= Math.sign(p.mo); }); G.trained = G.searched = false; G.cand.forEach(p => p.left--); G.lost = api.leave(G, G.cand.filter(p => p.left <= 0)); G.cand = G.cand.filter(p => p.left > 0);
-    if (G.mi < rounds(G) - 1) { G.mi++; G.phase = 'prep'; api.week(G); roll(G); return; } endSeason(G); }
+    if (G.mi < rounds(G) - 1) { if (api.E && (G.mi + 1) % G.order.length === 0) lapEnd(G); G.mi++; G.phase = 'prep'; api.week(G); roll(G); return; } endSeason(G); }
+  // 1周(7試合)の終わり。賞金と補強は、シリーズの終わりを待たずに、周ごとに動かす
+  function lapEnd(G) {
+    const rank = table(G).findIndex(t => t.id === 0) + 1; G.pt += PRIZE[rank - 1]; G.squad.forEach(p => p.sal = salary(p)); G.lapped = { rank, moves: [...api.bloom(G), ...api.offseason(G, true)] }; fixture(G);
+  }
   function endSeason(G) {
     const rank = table(G).findIndex(t => t.id === 0) + 1, E = { rank, prize: PRIZE[rank - 1], out: [], join: [], down: [] }; G.pt += E.prize; G.hist.push({ s: G.season, rank, n: rounds(G), w: G.rounds.filter(r => wonA(r[0])).length });
     api.honor(G, E); G.newHall = []; G.awayHall = []; E.heir = api.inherit(G); for (const p of G.squad.slice()) { if (p.out) comeBack(G, p); p.mo = 0; p.c = 0; if (api.E) continue; p.age++; if (p.bye) { api.remember(G, p, 0); E.out.push(`${p.name}（${p.age}歳）`); drop(G, p.n); continue; }
@@ -136,8 +142,13 @@ const CLUB = ((VB) => {
     const s0 = payroll(G); E.raise = []; G.squad.forEach(p => { const v = salary(p); if (Math.abs(v - p.sal) >= 2) E.raise.push([p.name, p.sal, v]); p.sal = v; }); E.sal = [s0, payroll(G)]; E.moves = api.offseason(G); E.moves.unshift(...api.bloom(G)); E.hall = G.newHall; E.away = G.awayHall; G.end = E; G.phase = 'season';
   }
   const shuffle = a => a.map(x => [R(), x]).sort((x, y) => x[0] - y[0]).map(x => x[1]);
-  function newSeason(G) { G.season++; api.expand(G); G.mi = 0; G.rounds = []; G.order = [...shuffle(G.teams.map((_, i) => i).filter(i => i !== 2)), 2]; G.phase = 'prep'; G.end = null; G.news = []; api.week(G); roll(G); }
-  function fresh(mode) { api.E = mode === 'endless'; const G = { v: 2, ...(api.E ? { mode, rk: 1, rkMax: 1, eq: 1 } : {}), full: true, co: '', phase: 'prep', season: 1, mi: 0, order: [0, 3, 5, 1, 6, 4, 2], rounds: [], hist: [], squad: VB.OWN.p.map(VB.mk).map(member), line: null, pt: 60, cand: [], uid: 0, trained: false, searched: false, lost: [], wake: [], news: [], hurt: [], ev: null, evlog: [], evold: [], cap: 0, prom: 0, tab: 'game', target: 25, bo: 3, tac: { serve: 'safe', attack: 'bal', block: 'read' }, M: null, sp: 1, auto: false }; if (G.eq) G.squad.forEach(p => { const gap = p.pot - skill(p); api.deal(G, p); p.pot = Math.round(skill(p) + Math.max(4, gap)); }); api.setup(G); autoLine(G); roll(G); return G; }
+  // 次の1周の順番を決める。周の変わり目で、同じ組み合わせが2日続かないようにする
+  function fixture(G) {
+    const key = (a, b) => Math.min(a, b) + '-' + Math.max(a, b), was = new Set((G.rounds[G.rounds.length - 1] || []).map(x => key(x[0], x[1])));
+    for (let k = 0; k < 50; k++) { G.order = [...shuffle(G.teams.map((_, i) => i).filter(i => i !== 2)), 2]; const b = spin(G.order, 0), n = b.length; if (![0, 1, 2].some(i => was.has(key(b[i] + 1, b[n - 2 - i] + 1)))) return; }
+  }
+  function newSeason(G) { G.season++; api.expand(G); G.mi = 0; fixture(G); G.rounds = []; G.phase = 'prep'; G.end = null; G.news = []; api.week(G); roll(G); }
+  function fresh(mode) { api.E = mode === 'endless'; const G = { v: 2, ...(api.E ? { mode, eq: 1 } : {}), full: true, co: '', phase: 'prep', season: 1, mi: 0, order: [0, 3, 5, 1, 6, 4, 2], rounds: [], hist: [], squad: VB.OWN.p.map(VB.mk).map(member), line: null, pt: 60, cand: [], uid: 0, trained: false, searched: false, lost: [], wake: [], news: [], hurt: [], ev: null, evlog: [], evold: [], cap: 0, prom: 0, tab: 'game', target: 25, bo: 3, tac: { serve: 'safe', attack: 'bal', block: 'read' }, M: null, sp: 1, auto: false }; if (G.eq) G.squad.forEach(p => { const gap = p.pot - skill(p); api.deal(G, p); p.pot = Math.round(skill(p) + Math.max(4, gap)); }); api.setup(G); autoLine(G); roll(G); return G; }
   function migrate(o) { // 旧版(3試合大会)の保存データを引き継ぐ
     if (!o) return null; api.E = o.mode === 'endless';
     // 個性がなかった版のデータには、ここで個性を付ける
@@ -147,6 +158,6 @@ const CLUB = ((VB) => {
     const G = { ...fresh(), order: [0, 1, 2, 3, 4], mi: o.mi, target: o.target, tac: o.tac, sp: o.sp, M: o.M, phase: o.phase, squad: o.own.p.map(member) }; api.setup(G, 5); api.fill(G); G.line = G.squad.slice(0, 7).map(p => p.n);
     o.res.forEach((r, i) => { if (i < o.mi) record(G, i, r.s); }); if (o.phase === 'result') after(G); if (o.phase !== 'prep') G.ev = null; return G;
   }
-  const api = { E: false, cond: () => 0, lean: () => 0, offset, askFee, spice, pay, rounds, co, fixLine, val, salary, cap, payroll, block, make, join, drop, canLeave, setter, hitter, ageF, ri, clamp, org, skill, lift, gradeOf, capText, canGo, setOut, tip, setMid, autoMid, wonA, setsOf, SK, WT, KIND, FIT, MAX, ovr, grade, by, autoLine, setLine, ownTeam, foeTeam, foeId, newMatch, train, search, seen, seenPot, inspect, sign, legal, release, table, after, nextWeek, newSeason, fresh, migrate }; return api;
+  const api = { E: false, cond: () => 0, lean: () => 0, offset, askFee, spice, pay, rounds, lap, spin, fixture, co, fixLine, val, salary, cap, payroll, block, make, join, drop, canLeave, setter, hitter, ageF, ri, clamp, org, skill, lift, gradeOf, capText, canGo, setOut, tip, setMid, autoMid, wonA, setsOf, SK, WT, KIND, FIT, MAX, ovr, grade, by, autoLine, setLine, ownTeam, foeTeam, foeId, newMatch, train, search, seen, seenPot, inspect, sign, legal, release, table, after, nextWeek, newSeason, fresh, migrate }; return api;
 })(typeof module !== 'undefined' ? require('./engine.js') : VB);
 if (typeof module !== 'undefined') module.exports = CLUB;

@@ -34,9 +34,9 @@
     C.SK.forEach((x, i) => p[x] = clamp(a[i] + ri(-2, 2), 18, 94)); if (!p.tr.length) p.tr = ['mood'];
     p.pot = clamp(pot + ri(-7, 4), Math.ceil(skill(p)) + 1, 94); if (G.eq) { const gap = p.pot - skill(p); C.fitSum(G, p); p.pot = Math.round(skill(p) + clamp(gap, 6, 28)); } else if (C.E) { const X = Math.round(Math.max(-2, C.lv(G) * .8)); Object.keys(C.WT[role]).forEach(x => p[x] += X); p.pot += Math.max(0, X); } return p;
   }
-  // 1シーズンに2〜3人。どの週に誰が現れるかを決めておく
+  // 1周(エンドレス以外では1シーズン)に2〜3人。どの週に誰が現れるかを決めておく
   function plan(G) {
-    if (G.spY === G.season) return; G.spY = G.season; G.spUsed = G.spUsed || []; if (C.E && G.spUsed.length >= SP.length) { const on = [...G.squad, ...G.cand, ...G.fa, ...G.teams.flatMap(t => t.p)].map(p => p.name); G.spUsed = SP.map((_, k) => k).filter(k => on.includes(SP[k][0])); } const left = SP.map((_, k) => k).filter(k => !G.spUsed.includes(k)), end = C.rounds(G) - 2; G.spq = [];
+    const y = C.lap(G); if (G.spY === y) return; G.spY = y; G.spUsed = G.spUsed || []; if (C.E && G.spUsed.length >= SP.length) { const on = [...G.squad, ...G.cand, ...G.fa, ...G.teams.flatMap(t => t.p)].map(p => p.name); G.spUsed = SP.map((_, k) => k).filter(k => on.includes(SP[k][0])); } const left = SP.map((_, k) => k).filter(k => !G.spUsed.includes(k)), n = G.order.length, end = G.mi - G.mi % n + n - 2; G.spq = [];
     for (let i = ri(2, 3); i > 0 && left.length; i--) G.spq.push({ k: left.splice(ri(0, left.length - 1), 1)[0], w: ri(Math.min(G.mi, end), end) });
   }
   C.arrive = G => { plan(G); for (const x of G.spq.filter(x => x.w <= G.mi)) {
@@ -50,5 +50,5 @@
   };
   C.leave = (G, L) => L.map(p => { const t = C.settle(G, p); if ((p.sp || p.ms) && t) G.news.push(`見送った${p.ms ? p.ms.name + 'の教え子、' : ''}${p.name}は、${t}に入団しました。いつか対戦する日が来そうです。`); return `${p.name}（${t || '国外や大学へ'}）`; });
   // 見送った選手が初めて先発になったら知らせる
-  C.bloom = G => { const out = []; G.teams.forEach((T, i) => T.p.slice(0, 7).forEach(p => { if (p.pass && !p.star) { p.star = true; const y = G.season + 1 - p.pass; out.push(`${VB.FOES[i].short}：${y <= 1 ? '今季' : y + '年前に'}見送った${p.name}が、来季の先発に`); } })); return out; };
+  C.bloom = G => { const out = []; G.teams.forEach((T, i) => T.p.slice(0, 7).forEach(p => { if (p.pass && !p.star) { p.star = true; const y = G.season + 1 - p.pass; out.push(`${VB.FOES[i].short}：${y <= 1 ? '今季' : y + '年前に'}見送った${p.name}が、先発に定着`); } })); return out; };
 })(typeof module !== 'undefined' ? require('./club.js') : CLUB, typeof module !== 'undefined' ? require('./engine.js') : VB);
