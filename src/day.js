@@ -1,12 +1,12 @@
 // 1日を進める。W: 保存する世界の状態 { G, coach, pol, ... }。戻り値: その日の記事のデータ
-const { VB, C } = require('./game.js'), { seed, next: next1 } = require('./random.js'), A = require('./manager.js'), W8 = require('./writer.js'), L8 = require('./league.js'), RL = require('./roles.js'), CL = require('./clubs.js'), PP = require('./paper.js');
+const { VB, C } = require('./game.js'), { seed, next: next1 } = require('./random.js'), A = require('./manager.js'), W8 = require('./writer.js'), L8 = require('./league.js'), RL = require('./roles.js'), CL = require('./clubs.js'), PP = require('./paper.js'), PE = require('./people.js');
 const r1 = v => Math.round(v * 10) / 10, word = s => C.word(s).replace(/(\d+)週間/g, '$1日間').replace(/今週/g, '今日').replace(/来週/g, '明日').replace(/毎週/g, '毎日').replace(/週に/g, '日に').replace(/「試合準備」で忘れずに先発に入れましょう。/, '');
 // 誕生日(MM-DD)。選手の番号から決まり、変わらない
 const birthday = pid => { let h = 7; for (const c of pid + '誕生') h = (h * 33 + c.charCodeAt(0)) >>> 0; return new Date(Date.UTC(2027, 0, 1 + (Math.imul(h, 2654435761) >>> 0) % 365)).toISOString().slice(5, 10); };
 const seasonStart = W => { W.meta = { bought: 0, scouted: false }; };
 
 function create(name) { // 新しい世界
-  seed(`${name}:はじまり`); const G = C.fresh('endless'), W = { v: 1, seed: name, no: 0, last: '', seq: 0, G, coach: null, pol: null, polLog: [], coaches: [], prev: [], streak: 0, leagues: [], people: {} };
+  seed(`${name}:はじまり`); const G = C.fresh('endless'); PE.mix(G, name); const W = { mix: { d: '', m: [] }, v: 1, seed: name, no: 0, last: '', seq: 0, G, coach: null, pol: null, polLog: [], coaches: [], prev: [], streak: 0, leagues: [], people: {} };
   ids(W); L8.ensure(W); W.coach = A.hire(1); G.co = W.coach.type; W.pol = A.makePolicy(G, W.coach, []); seasonStart(W); return W;
 }
 // 汐見に来た選手へ通し番号を付ける。移籍しても番号は変わらない

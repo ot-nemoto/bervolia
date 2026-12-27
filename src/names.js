@@ -1,4 +1,4 @@
-// 名前の置き換え。v0.2.0 までの名前(下の名前がひらがな)を、今の名前に直す。保存済みのデータに1回だけ使う。
+// 保存済みのデータの、名前の置き換え。v0.2.0 までの名前(下の名前がひらがな)を、今の名前に直す。保存済みのデータに1回だけ使う。
 // 名前は、選手の一覧・日報・成績・観戦の記録に文字のまま入っているので、文章の中の「名字 名前」を探して置き換える
 const fs = require('fs'), path = require('path'), zlib = require('zlib');
 const pairs = s => s.trim().split(/\s+/).map(x => x.split(':'));
@@ -26,7 +26,9 @@ const RE = new RegExp([...MAP.keys()].sort((a, b) => b.length - a.length).join('
 
 const save = (f, b) => { fs.writeFileSync(f + '.tmp', b); fs.renameSync(f + '.tmp', f); };
 const files = (dir, end) => fs.existsSync(dir) ? fs.readdirSync(dir, { recursive: true }).filter(f => f.endsWith(end)).map(f => path.join(dir, f)) : [];
-const pages = dir => files(dir, '.json').forEach(f => { const a = fs.readFileSync(f, 'utf8'), b = rename(a); if (a !== b) save(f, b); });
+const pages = (dir, fix = rename) => files(dir, '.json').forEach(f => { const a = fs.readFileSync(f, 'utf8'), b = fix(a); if (a !== b) save(f, b); });
 // 観戦の記録は R2 にある元のものを変えないので、until までの日の分を、ページに載せるたびに直す
-const replays = (dir, until) => files(dir, '.gz').filter(f => path.basename(f).slice(0, 10) <= until).forEach(f => { const a = zlib.gunzipSync(fs.readFileSync(f)).toString(), b = rename(a); if (a !== b) save(f, zlib.gzipSync(b, { level: 9 })); });
-module.exports = { MAP, rename, pages, replays };
+const replays = (dir, until, fix = rename) => files(dir, '.gz').filter(f => path.basename(f).slice(0, 10) <= until).forEach(f => { const a = zlib.gunzipSync(fs.readFileSync(f)).toString(), b = fix(a); if (a !== b) save(f, zlib.gzipSync(b, { level: 9 })); });
+// [前の名前, 新しい名前] の並びから、文章を直す関数を作る
+const swap = L => { if (!L.length) return s => s; const M = new Map(L), re = new RegExp([...M.keys()].sort((a, b) => b.length - a.length).join('|'), 'g'); return s => s.replace(re, n => M.get(n)); };
+module.exports = { MAP, rename, swap, pages, replays };

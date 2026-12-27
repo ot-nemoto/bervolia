@@ -1,7 +1,7 @@
 // 使い方: npm test  … 日次処理の約束ごとを確かめる(本物のデータには触れない)
 const fs = require('fs'), os = require('os'), path = require('path'), { execFileSync } = require('child_process'), A = require('assert');
 const day = (dir, d) => execFileSync('node', [path.join(__dirname, '../src/daily.js'), d], { stdio: 'pipe', env: { ...process.env, SHIOMI_DIR: dir, SHIOMI_SEED: 'test' } }).toString(), tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'shiomi-'));
-const J = (dir, f) => JSON.parse(fs.readFileSync(path.join(dir, f))), a = tmp(), b = tmp(), c = tmp();
+const J = (dir, f) => JSON.parse(fs.readFileSync(path.join(dir, f))), a = tmp(), b = tmp(), c = tmp(), e = tmp();
 try {
   day(a, '2027-01-01'); day(b, '2027-01-01'); const s1 = fs.readFileSync(a + '/data/state.json', 'utf8');
   A.match(day(a, '2027-01-01'), /終わっています/); A.equal(fs.readFileSync(a + '/data/state.json', 'utf8'), s1, '同じ日に2回動かしても進まない');
@@ -24,6 +24,17 @@ try {
     A.notEqual(text(c + '/data/state.json'), text(a + '/data/state.json')); const keep = path.join(c, 'site/data/replays', `${D.d}-0.json.gz`), raw = fs.readFileSync(keep);
     for (const x of ['2027-01-09', '2027-01-10']) { day(a, x); day(c, x); fs.writeFileSync(keep, raw); day(c, x); } // 観戦の記録は、毎回 R2 から古い名前のまま戻ってくる
     A.deepEqual(all(c), all(a)); const bare = f => text(f).replace(/,"named":"[^"]*"/, ''); for (const x of all(a)) A.ok(bare(path.join(c, x)) === bare(path.join(a, x)), x + ' に名前の違いが残っている'); }
+  // 名前の重なりと外国人選手: 前のデータから進めると、各チームに外国人選手が入り、下の名前の重なりがなくなる。途中で止まってやり直しても同じになる
+  { const P = require('../src/people.js'), { swap } = require('../src/names.js'), rosters = W => [W.G.squad, ...W.G.teams.map(T => T.p)], all = (dir, x = '') => fs.readdirSync(path.join(dir, x), { withFileTypes: true }).flatMap(f => f.isDirectory() ? all(dir, path.join(x, f.name)) : [path.join(x, f.name)]);
+    A.equal(new Set(P.SEI).size, P.SEI.length); A.equal(new Set(P.MEI).size, P.MEI.length); A.equal(P.family('アナ・シルバ'), 'シルバ'); A.equal(P.given('朝倉 日向'), '日向');
+    fs.cpSync(b, e, { recursive: true }); const W0 = J(e, 'data/state.json'), to = [...rosters(W0).flat(), ...W0.G.cand, ...W0.G.fa].filter(p => p.nat).map((p, i) => [p.name, `${P.SEI.filter(s => !JSON.stringify(W0).includes(s))[i]} 七海`]), old = swap(to); A.ok(to.length >= 8);
+    for (const x of all(e).filter(x => x.endsWith('.json'))) fs.writeFileSync(path.join(e, x), old(fs.readFileSync(path.join(e, x), 'utf8')).replace(/,"nat":"[^"]*"/g, '').replace(/"mix":\{"d":"","m":\[\]\},/, ''));
+    const s0 = fs.readFileSync(e + '/data/state.json'), A0 = J(e, 'data/state.json'); A.ok(!A0.mix); day(e, '2027-01-09'); const s1 = fs.readFileSync(e + '/data/state.json', 'utf8'), W1 = JSON.parse(s1);
+    fs.writeFileSync(e + '/data/state.json', s0); day(e, '2027-01-09'); A.equal(fs.readFileSync(e + '/data/state.json', 'utf8'), s1, 'やり直しても同じ名前になる');
+    for (const T of rosters(W1)) { const n = T.filter(p => p.nat).length; A.ok(n >= 1 && n <= P.LIMIT, '外国人選手は、各チーム1〜2人'); } const g = rosters(W1).flat().map(p => P.given(p.name)); A.equal(new Set(g).size, g.length, '下の名前は重ならない');
+    const bare = W => rosters(W).map(T => T.map(({ name, nat, bm, ...p }) => p)); A.deepEqual(bare(W1), bare(A0), '名前と出身国のほかは変わらない');
+    for (const x of all(e).filter(x => x.startsWith('site') && !x.includes('replays'))) { const t = fs.readFileSync(path.join(e, x), 'utf8'); for (const [n] of W1.mix.m) A.ok(!t.includes(n), `${x} に前の名前「${n}」が残っている`); }
+    A.ok(!W1.mix.m.some(([, n]) => JSON.stringify(A0).includes(n)), '前からある名前とは重ならない'); }
   // 役割と成長: 転向しても人数がそろい、相手チームの選手も一人ひとり違う伸び方をする
   { const { create, run } = require('../src/day.js'), { plus } = require('../src/daily.js'), W = create('role'), sum = p => p.atk + p.blk + p.srv + p.rec + p.set, need = { S: 2, OH: 3, MB: 3, OP: 2, L: 1 }; let turns = 0;
     for (let i = 0; i < 80; i++) { const was = new Map(W.G.teams.flatMap(T => T.p.map(p => [p.pid, sum(p)]))), d = run(W, plus('2027-01-01', i)); if (d.kind === 'review') { turns += d.turns.length; for (const t of d.turns) A.notEqual(t.from, t.to); continue; }
@@ -32,4 +43,4 @@ try {
     A.ok(turns > 3, '監督が選手を転向させる'); }
   const real = path.join(__dirname, '../data/state.json'); if (fs.existsSync(real)) { const W = JSON.parse(fs.readFileSync(real)); require('../src/day.js').run(W, '2099-01-01'); } // 本物の続きも計算できるか(保存しない)
   console.log('すべて通りました');
-} finally { fs.rmSync(a, { recursive: true }); fs.rmSync(b, { recursive: true }); fs.rmSync(c, { recursive: true }); }
+} finally { fs.rmSync(a, { recursive: true }); fs.rmSync(b, { recursive: true }); fs.rmSync(c, { recursive: true }); fs.rmSync(e, { recursive: true }); }

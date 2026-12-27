@@ -1,6 +1,7 @@
 // 1日1枚の紙面。その日の4試合から一番のニュースを選び、見出しと記事を組む。文章だけを作り、結果には影響しない
 const zlib = require('zlib'), { VB, C } = require('./game.js'), CL = require('./clubs.js'), W8 = require('./writer.js'), L8 = require('./league.js');
-const { short, full, fill } = CL, last = n => n.split(' ')[0], KEY = [['pt', '得点', 1], ['bk', 'ブロック', 3], ['ace', 'サービスエース', 4], ['dg', '好守', 5], ['as', 'アシスト', 6]];
+const { family } = require('./people.js');
+const { short, full, fill } = CL, last = family, KEY = [['pt', '得点', 1], ['bk', 'ブロック', 3], ['ace', 'サービスエース', 4], ['dg', '好守', 5], ['as', 'アシスト', 6]];
 // 見出しの型。big: 大見出し(短く) / kick: 縦見出し / sub: 大見出しを補う一文。{s}勝ったチーム {o}負けたチーム {n}立役者の名字 {p}得点 {r}連勝 {a}{b}順位
 const TYPE = {
   champ: { big: ['{s}優勝', '{s}が頂点'], kick: ['歓喜の{l}制覇', '長い戦いに決着'], sub: ['{w}勝{x}敗で第{t}期を制す'] },
