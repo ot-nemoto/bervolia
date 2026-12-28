@@ -1,7 +1,7 @@
 // 選手の顔ぶれ。8チーム×14人の112人だけで続け、新しい選手は入れない。チームも移らない
 // ここでは、新しい選手が入っていたころのデータ(開発・本番)を1回だけ直す。名前を絵(site/art.js)と同じ名前にそろえ、入った選手を外して、去った選手を元のチームに戻す
 const fs = require('fs'), path = require('path'), { VB, C } = require('./game.js'), NM = require('./names.js');
-// 番号/名前/チーム/役割/身長/能力(C.SK の順)/個性/特性/出身国/背番号。2026-12-28 の姿で、去った選手を戻すときと、足りない選手を加えるときに使う。p201 からの16人は、あとから加わったサブ外の選手
+// 番号/名前/チーム/加わったときのポジション(今は使わない)/身長/能力(C.SK の順)/個性/特性/出身国/背番号。2026-12-28 の姿で、去った選手を戻すときと、足りない選手を加えるときに使う。p201 からの16人は、あとから加わった選手
 const BASE = new Map(`
   p001/早瀬 美桜/0/S/172/57,62,60,55,73,56/brain/-/- | p002/ヨハンナ・ホフマン/0/OH/180/78,48,62,54,58,65/clutch/-/ドイツ | p003/黒田 咲良/0/MB/184/71,71,44,55,41,80/read/-/-
   p004/南 楓/0/OP/181/74,51,65,60,45,67/back/-/- | p005/三島 結衣/0/OH/175/65,73,50,53,47,73/mood/-/- | p006/藤代 凛/0/MB/183/70,77,52,56,55,57/quick/-/-
@@ -45,29 +45,32 @@ const REAL = 'shiomi', rosters = G => G.teams.map(T => T.p);
 
 // W: 保存した世界。out: ページのデータの場所。戻り値は直した世界
 function migrate(W, out) {
-  if (W.cast) return settle(grow(W), out); const real = W.seed === REAL;
+  if (W.cast) return free(settle(grow(W), out)); const real = W.seed === REAL;
   if (real) { // 入れ替わる名前(A→B と C→A)があるので、まとめて1回で置き換える
     const fix = NM.swap(rosters(W.G).flat().filter(p => BASE.has(p.pid) && BASE.get(p.pid).name !== p.name).map(p => [p.name, BASE.get(p.pid).name])); NM.pages(out, fix); W = JSON.parse(fix(JSON.stringify(W)));
     for (const p of rosters(W.G).flat()) { const b = BASE.get(p.pid); if (!b) continue; if (b.nat) p.nat = b.nat; else delete p.nat; }
     if (rosters(W.G).some(P => P.length !== 12 || P.some(p => !BASE.has(p.pid)))) restore(W, out);
   }
-  W.cast = { d: real ? W.last : '' }; return settle(grow(W), out);
+  W.cast = { d: real ? W.last : '' }; return free(settle(grow(W), out));
 }
-// サブ外の選手がいなかったころ(1チーム12人)のデータに、2人ずつを1回だけ加える。並びも決め直す
+// 1チーム12人だったころのデータに、2人ずつを1回だけ加える。先発も決め直す
 function grow(W) {
   if (W.res) return W; W.res = 1; if (!W.cast.d) return W; const G = W.G, here = new Set(rosters(G).flat().map(p => p.pid));
-  G.teams.forEach((T, i) => { for (const b of home(i)) if (!here.has(b.pid)) { const s = T.p.length; T.p.push(null); C.put(G, i, s, join(b)).bd = 30; } C.tidy(G, i); }); return W;
+  G.teams.forEach((_, i) => { for (const b of home(i)) if (!here.has(b.pid)) C.put(G, i, join(b)); C.tidy(G, i); }); return W;
 }
 // 選手の交換をやめる前に移籍した選手を、1回だけ元のチームに戻す
-function settle(W, out) { if (W.stay) return W; if (W.cast.d && rosters(W.G).some((P, i) => P.some(p => BASE.get(p.pid).club !== i))) restore(W, out, true); W.stay = 1; return W; }
-const home = i => [...BASE.values()].filter(b => b.club === i), join = ({ club, nat, ...p }) => ({ ...structuredClone(p), ...(nat ? { nat } : {}), f: 0, st: {}, age: 24, bd: 30 });
+function settle(W, out) { if (W.stay) return W; if (W.cast.d && rosters(W.G).some((P, i) => P.some(p => BASE.get(p.pid).club !== i))) restore(W, out); W.stay = 1; return W; }
+// 選手に決まったポジションがあったころのデータから、使わなくなったもの(役割・連係・転向の記録)を1回だけ外す
+function free(W) {
+  if (W.free) return W; W.free = 1;
+  W.G.teams.forEach((T, i) => { T.p.forEach((p, s) => { for (const k of ['bd', 'nw', 'rs', 'tn']) delete p[k]; if (s > 6) delete p.role; }); if (C.SPOT.some((r, s) => T.p[s].role !== r)) C.tidy(W.G, i); }); return W;
+}
+const home = i => [...BASE.values()].filter(b => b.club === i), join = ({ club, role, nat, ...p }) => ({ ...structuredClone(p), ...(nat ? { nat } : {}), f: 0, st: {}, age: 24 });
 // 全員を元のチームに戻す。今いる選手は、伸びた能力や成績をそのまま持って戻る
-// keep: 転向した役割のままで14人の並びにそろうチームは、役割を戻さない
-function restore(W, out, keep) {
+function restore(W, out) {
   const G = W.G, at = new Map(rosters(G).flatMap((P, club) => P.map(p => [p.pid, { p, club }]))), moved = [...BASE.values()].filter(b => !at.has(b.pid) || at.get(b.pid).club !== b.club);
-  const fit = i => keep && home(i).map(b => at.get(b.pid).p.role).sort().join() === C.SLOT.slice().sort().join(), take = (b, keep) => { const x = at.get(b.pid); if (x) { if (keep) return x.p; if (x.p.role !== b.role) for (const k of ['nw', 'rs', 'tn']) delete x.p[k]; return Object.assign(x.p, { role: b.role }); } return join(b); };
   const page = id => path.join(out, 'players', id + '.json');
-  G.teams.forEach((T, i) => { const ok = fit(i), L = home(i).map(b => take(b, ok)); T.p = C.SLOT.map(r => L.splice(L.findIndex(p => p.role === r), 1)[0]); }); for (const b of moved) { const P = G.teams[b.club].p; C.put(G, b.club, P.findIndex(p => p.pid === b.pid), P.find(p => p.pid === b.pid)); } G.teams.forEach((_, i) => C.tidy(G, i));
+  G.teams.forEach((T, i) => { T.p = T.p.filter(p => BASE.has(p.pid) && BASE.get(p.pid).club === i); for (const b of moved) if (b.club === i) C.put(G, i, at.has(b.pid) ? at.get(b.pid).p : join(b)); C.tidy(G, i); });
   for (const b of moved) if (fs.existsSync(page(b.pid))) { const P = JSON.parse(fs.readFileSync(page(b.pid))); P.club = b.club; P.ev.push([W.last, 'join', `${VB.CLUBS[b.club].name}に戻る。`]); fs.writeFileSync(page(b.pid), JSON.stringify(P)); }
   const dir = path.join(out, 'players'), gone = [...new Set([...at.keys(), ...Object.keys(W.st || {}), ...(fs.existsSync(dir) ? fs.readdirSync(dir).filter(f => /^p\d+\.json$/.test(f)).map(f => f.slice(0, -5)) : [])])].filter(id => !BASE.has(id)); for (const id of gone) { for (const o of [W.st, W.cd && W.cd.v, W.hp && W.hp.v, W.hurt]) if (o) delete o[id]; fs.rmSync(page(id), { force: true }); }
 }

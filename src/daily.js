@@ -7,13 +7,13 @@ const read = (f, z) => fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8'))
 const write = (f, o) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f + '.tmp', JSON.stringify(o)); fs.renameSync(f + '.tmp', f); };
 const r1 = v => Math.round(v * 10) / 10;
 
-// 選手の1日の記録: [何日目, 日付, 総合, 5つの能力, 調子, スタミナ, 試合の前の体力(%), 試合で減った分(%)]。後から増えたものは後ろに足し、前の記録を読めるようにしている
-const entry = (p, no, d, cd) => [no, d, r1(C.ovr(p)), ...C.SK.filter(k => k !== 'sta').map(k => r1(p[k])), cd, r1(p.sta)];
+// 選手の1日の記録: [何日目, 日付, その日のポジションでの総合力(控えは null), 5つの能力, 調子, スタミナ, 試合の前の体力(%), 試合で減った分(%)]。後から増えたものは後ろに足し、前の記録を読めるようにしている
+const entry = (p, no, d, cd) => [no, d, p.role ? r1(C.ovr(p, p.role)) : null, ...C.SK.filter(k => k !== 'sta').map(k => r1(p[k])), cd, r1(p.sta)];
 function publish(W, day, index) { // 表示用のデータを書き出す
   const G = W.G, { note, rps, ...pub } = day; (rps || []).forEach((z, i) => { const f = path.join(RPD, `${day.d}-${i}.json.gz`); fs.mkdirSync(RPD, { recursive: true }); fs.writeFileSync(f, z); }); write(path.join(OUT, 'days', day.d + '.json'), pub);
   const all = L8.world(G);
   for (const [pid, { p, club }] of all) {
-    const f = path.join(OUT, 'players', pid + '.json'), P = read(f, { id: pid, name: p.name, role: p.role, log: [], ev: [] }); P.club = club; P.role = p.role;
+    const f = path.join(OUT, 'players', pid + '.json'), P = read(f, { id: pid, name: p.name, log: [], ev: [] }); P.club = club; delete P.role;
     P.log.push([...entry(p, day.no, day.d, CD.show(W, p)[0]), ...(W.hp.v[pid] || [])]); for (const x of note[pid] || []) P.ev.push([day.d, x.k, x.t]); const wk = day.wake.find(x => x.p === pid); if (wk) (P.wk = P.wk || []).push([day.d, wk.t, wk.off]); write(f, P);
   }
   index.days.push({ d: day.d, no: day.no, kind: day.kind, s: day.s, w: day.w, lg: day.lg.head });
@@ -22,7 +22,7 @@ function summary(W, index) { // ページ全体で使うもの。チームと選
   const G = W.G; return { days: index.days.map(({ d, no, kind, s, w, lg }) => ({ d, no, kind, s, w, lg })), v: 2, seed: W.seed, last: W.last, no: W.no, s: G.season, phase: G.phase, table: table(G), leagues: W.leagues, trait: Object.fromEntries(Object.values(VB.TRAIT).map(t => [t[0], t[1]])), rp: replays() };
 }
 // 記録のない選手に、今の能力を最初の記録として書く
-function baseline(W) { for (const [id, { p, club }] of L8.world(W.G)) { const f = path.join(OUT, 'players', id + '.json'); if (!fs.existsSync(f)) write(f, { id, name: p.name, role: p.role, log: [entry(p, W.no, W.last, null)], ev: [], club }); } }
+function baseline(W) { for (const [id, { p, club }] of L8.world(W.G)) { const f = path.join(OUT, 'players', id + '.json'); if (!fs.existsSync(f)) write(f, { id, name: p.name, log: [entry(p, W.no, W.last, null)], ev: [], club }); } }
 // 観戦できる日。ページに載せるのは直近 KEEP 日分で、それより古い記録は R2 にだけ残る
 function replays() { if (!fs.existsSync(RPD)) return []; const L = [...new Set(fs.readdirSync(RPD).filter(f => f.endsWith('.gz')).map(f => f.slice(0, 10)))].sort(), old = new Set(L.slice(0, -KEEP)); for (const f of fs.readdirSync(RPD)) if (old.has(f.slice(0, 10))) fs.unlinkSync(path.join(RPD, f)); return L.slice(-KEEP); }
 // 前の名前のデータを、今の名前に直す。先にページのデータを直すので、途中で止まってもやり直せる

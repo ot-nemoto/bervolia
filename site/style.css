@@ -28,7 +28,7 @@ main:focus{outline:0}
 .lead{display:grid;gap:8px;max-width:42em}
 .say{background:var(--ye);color:#0b3b4a;border-radius:10px;padding:16px 18px}.say p{font-weight:900;font-size:18px;line-height:1.6}.say small{display:block;margin-top:6px;font-size:14px}
 .rows>li{padding:12px 0;border-top:1px solid var(--line)}.rows>li:last-child{border-bottom:1px solid var(--line)}.rows p{font-size:15px}
-.why{color:var(--soft)}.why b{color:var(--ink)}
+
 .diary li{background:var(--field);border-radius:10px;padding:14px 16px}.diary{display:grid;gap:10px}
 table{border-collapse:collapse;width:100%;font-size:15px}th,td{padding:8px 6px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}th{font-size:13px;color:var(--soft);font-weight:700}
 th:first-child,td:first-child,.l{text-align:left!important}td.wrap{white-space:normal}.scroll{overflow-x:auto}
@@ -59,7 +59,7 @@ select{font:inherit;font-weight:700;color:inherit;background:var(--bg);border:2p
 .card.pc{grid-template-columns:auto 1fr auto}.card .face{width:64px;height:64px}.who{display:flex;gap:8px;align-items:center}.who .face{width:44px;height:44px}.ranks .first{align-items:center}.ranks .first .face{margin-right:8px}
 .poster{display:flex;align-items:flex-end;justify-content:center;width:100%;aspect-ratio:2/3;padding:0;border:0;border-radius:10px;overflow:hidden;background:#cfdfe1 center/cover}.poster img{display:block;width:100%;height:100%}.poster svg{width:86%;fill:#0b3b4acc}
 /* 選手のページの上の段。狭い順に、絵と名前の下に体力・調子 → 体力と調子を横に → 4つを横に */
-.hero{display:grid;grid-template-columns:140px minmax(0,1fr);gap:24px 14px;align-items:start}.hero h2{font-size:25px;margin:0;line-height:1.25}.hero .in{line-height:1.5}.nb{display:inline-block}.trs{display:grid;gap:8px;margin-top:10px;font-size:14px;line-height:1.55}.nw{margin-top:8px}
+.hero{display:grid;grid-template-columns:140px minmax(0,1fr);gap:24px 14px;align-items:start}.hero h2{font-size:25px;margin:0;line-height:1.25}.hero .in{line-height:1.5}.nb{display:inline-block}.trs{display:grid;gap:8px;margin-top:10px;font-size:14px;line-height:1.55}
 .en,.md{grid-column:1/-1;min-width:0}.en .hpm{grid-template-columns:auto 1fr auto;margin:0 0 4px}.en .hpc{margin-top:6px}.en .lg{margin-top:4px}.hero svg.chart,.hero svg.hpc{display:block;width:100%;max-width:none}.md{display:grid;grid-template-columns:1fr auto;align-items:center}.md .bio{grid-area:2/1/3/3}.md .ty{grid-area:1/2}
 .mo{display:flex;align-items:center;gap:6px;white-space:nowrap}.mo .cm{width:26px;height:26px}.mo b{font-weight:900;font-size:18px;line-height:1.3}
 .bio .cm,.cw .cm{width:16px;height:16px}

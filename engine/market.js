@@ -1,42 +1,48 @@
-// 名簿：先発決め・けが・個性の受け継ぎ。club.js の CLUB に機能を足す。
+// 名簿：新しい世界の14人・先発決め・けが。club.js の CLUB に機能を足す。
 // 8チームすべてが同じ決まりで動く。選手はチームを移らない
 ((C, VB) => {
-  const R = Math.random, { ri, ovr, pick } = C, ROLE = ['S', 'OH', 'MB', 'OP', 'L'];
-  // 14人の並び(先発7人、控え5人、サブ外2人)。同じ役割どうしでだけ入れ替わる。サブ外は試合に出ない
-  const SLOT = ['S', 'OH', 'MB', 'OP', 'OH', 'MB', 'L', 'S', 'OH', 'MB', 'OP', 'L', 'OH', 'MB'], BENCH = 12, first = T => T.p.slice(0, 7);
-  Object.assign(C, { SLOT, BENCH });
+  const R = Math.random, { ri, ovr, ROLE, SPOT } = C, STAY = 3; // STAY: 前の試合と同じポジションに就くと、監督の点数に足す数。小さな差で毎日入れ替わるのを防ぐ
 
   /* ---------- 新しい世界 ---------- */
+  // どのポジションもできる選手がそろうように、向くポジションの違う14人を集める。集めたあとは、誰がどこに向くかを記録しない
+  const NEED = [...SPOT, 'S', 'OH', 'MB', 'OP', 'L', 'OH', 'MB'];
   C.setup = G => {
-    G.teams = VB.CLUBS.map((c, i) => { const { young, up } = C.BOSS[i]; return { p: c.p.map(VB.mk).map(q => ({ ...C.deal(q, up), age: young ? ri(18, 23) : ri(20, 31), bd: 50 })) }; });
-    G.teams.forEach((T, i) => { for (let s = 7; s < SLOT.length; s++) { put(G, i, s, hire(G, i, SLOT[s])); T.p[s].bd = 30; } tidy(G, i); });
+    G.teams = VB.CLUBS.map(c => ({ p: c.p.map(VB.mk).map(({ role, ...q }) => ({ ...C.deal(q, role), age: ri(20, 31) })) }));
+    G.teams.forEach((T, i) => { for (const r of NEED.slice(7)) put(G, i, hire(G, i, r)); tidy(G, i); });
   };
-  // 控えの選手を1人作る。候補5人から、監督の好みに一番合う選手を選ぶ
-  function hire(G, i, role) { const used = G.teams.flatMap(T => T.p).map(p => p.name), one = () => { const p = { n: 0, ...C.naming(G, i, used), role, age: C.BOSS[i].young ? ri(18, 22) : ri(18, 27) }; C.mold(p, role); p.tr = [C.rollTrait(role)]; return p; }; return Array.from({ length: 5 }, one).sort((x, y) => C.BOSS[i].taste(y) - C.BOSS[i].taste(x))[0]; }
+  // 控えの選手を1人作る。候補5人から、ポジション r に一番向く選手を選ぶ
+  function hire(G, i, r) { const used = G.teams.flatMap(T => T.p).map(p => p.name), one = () => ({ n: 0, ...C.naming(G, i, used), age: ri(18, 27), ...mold(r), tr: [C.rollTrait(r)], f: 0, st: {} }); return Array.from({ length: 5 }, one).sort((x, y) => ovr(y, r) - ovr(x, r))[0]; }
+  // 能力の配分も身長もランダム。何人か見た中から、r に一番向く選手を選ぶ
+  function mold(r) {
+    const one = () => { const q = { h: C.clamp(Math.round(176 + (R() + R() + R() - 1.5) * 17), 156, 196) }; C.SK.forEach(k => q[k] = 60 + (R() + R() + R() - 1.5) * 34); return C.fitSum(q); };
+    const v = q => ovr(q, r) - .3 * Math.max(0, ...ROLE.map(x => ovr(q, x) - ovr(q, r))); // ほかのポジションのほうがずっと向く選手は避ける
+    return Array.from({ length: 4 }, one).sort((a, b) => v(b) - v(a))[0];
+  }
+  // チームiに選手pを加える。背番号が重なるときは、空いている番号にする
+  function put(G, i, p) { const T = G.teams[i], q = { ...p }, used = T.p.map(x => x.n); if (!q.n || used.includes(q.n)) { q.n = 1; while (used.includes(q.n)) q.n++; } T.p.push(q); return q; }
 
-  /* ---------- 名簿 ---------- */
-  // チームiの枠sに選手pを入れる。来たばかりの選手は、連係が低い
-  function put(G, i, s, p) { const T = G.teams[i], q = { ...p, bd: 5 }, used = T.p.filter((x, j) => x && j !== s).map(x => x.n); if (!q.n || used.includes(q.n)) { q.n = 1; while (used.includes(q.n)) q.n++; } return T.p[s] = q; }
-  // 並びを決める。まず、けがのない選手から力の順に、先発と控え(ベンチ)の人数分を選ぶ。残りがサブ外。次に、選んだ中から調子と疲れも見て先発を選ぶ
-  // どちらも僅差では替えない。けが人(hurt: あと何日か)は一番うしろに回し、OH・MB の穴はサブ外が埋める
+  /* ---------- 先発決め ---------- */
+  // 監督の点数。そのポジションでの総合力に、調子と疲れを足し引きする
+  const score = (p, r) => ovr(p, r) + C.lean(p) - C.worn(p) + (p.role === r ? STAY : 0);
+  // けがのない選手の全員から7人を選び、ポジションに割り当てる。7人の点数の合計が一番高い組み合わせにする
+  // 埋めた人数(ROLE の順)ごとに一番よい組み合わせを残しながら、1人ずつ「使わない・どこかに就ける」を調べる
+  const SEATS = ROLE.map(r => SPOT.filter(x => x === r).length);
   function tidy(G, i) {
-    const P = G.teams[i].p, zone = s => s < 7 ? 0 : s < BENCH ? 1 : 2, was = new Map(P.map((p, s) => [p, s])), sort = (L, v) => L.map(p => [p, v(p) - (p.hurt ? 99 : 0)]).sort((a, b) => b[1] - a[1]).map(x => x[0]);
-    for (const r of ROLE) {
-      const at = P.map((_, s) => s).filter(s => P[s].role === r), L = sort(at.map(s => P[s]), p => ovr(p) + (was.get(p) < BENCH ? 1.5 : 0)), n = at.filter(s => s < BENCH).length;
-      const Q = [...sort(L.slice(0, n), p => ovr(p) + C.lean(p) - C.worn(p) + (was.get(p) < 7 ? 1.5 : 0)), ...L.slice(n)]; if (Q.some((p, k) => zone(at[k]) !== zone(was.get(p)))) at.forEach((s, k) => P[s] = Q[k]);
+    const T = G.teams[i]; let best = new Map([[ROLE.map(() => 0).join(''), [0, []]]]);
+    for (const p of T.p) {
+      if (p.hurt) continue; const v = ROLE.map(r => score(p, r)), next = new Map(best);
+      for (const [key, [sum, L]] of best) ROLE.forEach((r, j) => { if (+key[j] >= SEATS[j]) return; const k = key.slice(0, j) + (+key[j] + 1) + key.slice(j + 1); if (!next.has(k) || next.get(k)[0] < sum + v[j]) next.set(k, [sum + v[j], [...L, [p, r]]]); });
+      best = next;
     }
+    const L = best.get(SEATS.join(''))[1], on = new Set(L.map(x => x[0])), rest = T.p.filter(p => !on.has(p));
+    for (const p of rest) delete p.role; for (const [p, r] of L) p.role = r;
+    // 同じポジションの2人は、前と同じ側に置く(並びの順のまま)
+    T.p = [...SPOT.map(r => L.splice(L.findIndex(x => x[1] === r), 1)[0][0]), ...rest];
   }
 
   /* ---------- 毎日 ---------- */
-  C.daily = G => {
-    G.teams.forEach((T, i) => { T.p.forEach(p => { if (p.hurt && --p.hurt <= 0) delete p.hurt; }); if (G.mi && R() < .14) { const L = first(T).filter(p => p.role !== 'L' && !p.hurt && T.p.slice(7).some(q => q.role === p.role && !q.hurt)); if (L.length) pick(L).hurt = ri(1, 3); } tidy(G, i); }); // けがをするのは、代わりに出られる選手がいる先発だけ
-  };
-
-  /* ---------- 1周(7試合)の終わり ---------- */
-  // 1チームに1人、同じ役割の先輩から個性を受け継ぐ。戻り値は [選手, 個性, 先輩]。能力は上がらない。個性は3つまで持てる
-  const GOOD = ['mood', 'clutch', 'brain', 'read', 'dig', 'ace', 'quick', 'back', 'iron'];
-  const legacy = (m, h) => { const t = GOOD.find(t => m.tr.includes(t) && !h.tr.includes(t) && VB.fits(h.role).includes(t)), nerv = h.tr.includes('nerv'); return t && (h.tr.length < 3 || nerv) ? t : ''; };
-  function learn(T) { const L = T.p.flatMap((m, k) => T.p.filter(p => p !== m && (p.role === m.role || (C.hitter(p) && C.hitter(m)))).map(p => ({ p, m, k, t: legacy(m, p) }))).filter(z => z.t).sort((a, b) => T.p.indexOf(a.p) - T.p.indexOf(b.p) || a.k - b.k)[0]; if (!L) return []; L.p.tr = L.p.tr.filter(t => t !== 'nerv'); L.p.tr.push(L.t); return [[L.p, L.t, L.m]]; }
-  C.lapEnd = G => G.teams.flatMap(learn);
-  Object.assign(C, { put, tidy });
+  // けがは試合のたびに、14人の誰にでも同じ割合で起きる(hurt: あと何日か)。試合ができなくなる、7人を下回るけがだけは起きない。その日の試合を休んでいた選手にも起きない
+  const HURT = .01;
+  C.daily = G => { for (const { p: P } of G.teams) { const well = P.filter(p => !p.hurt); for (const p of P) if (p.hurt && --p.hurt <= 0) delete p.hurt; if (G.mi) for (const p of well) if (R() < HURT && P.filter(q => !q.hurt).length > 7) p.hurt = ri(1, 3); } };
+  Object.assign(C, { STAY, HURT, put, tidy, score });
 })(typeof module !== 'undefined' ? require('./club.js') : CLUB, typeof module !== 'undefined' ? require('./engine.js') : VB);

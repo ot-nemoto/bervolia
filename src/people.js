@@ -52,7 +52,7 @@ function mix(G, seed, said = '', gone = '') {
   const twin = (P, p, f) => P.some(q => q !== p && f(q.name) === f(p.name));
   rosters(G).forEach(P => {
     if (P.some(p => p.nat)) return; const on = p => P.indexOf(p) < 7, L = P.filter(safe);
-    const v = p => (bare(p) ? 0 : 16) + (on(p) ? 4 : 0) + (twin(P, p, family) ? 2 : 0) + (twin(all, p, given) ? 2 : 0) + (C.hitter(p) ? 1 : 0);
+    const v = p => (bare(p) ? 0 : 16) + (on(p) ? 4 : 0) + (twin(P, p, family) ? 2 : 0) + (twin(all, p, given) ? 2 : 0);
     const p = L.sort((a, b) => v(b) - v(a))[0]; if (p) turn(p, abroad(F, M, all.map(q => q.nat), choose));
   });
   // 変えられない選手を先に数えて、重なる相手のほうを変える
