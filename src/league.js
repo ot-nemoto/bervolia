@@ -1,10 +1,9 @@
-// リーグ全体。1日の4試合を計算し、8チーム全員の成績、移籍、けがを記録する。チームの番号は VB.CLUBS と同じ 0〜7
+// リーグ全体。1日の4試合を計算し、8チーム全員の成績とけがを記録する。チームの番号は VB.CLUBS と同じ 0〜7
 const { VB, C } = require('./game.js'), { next: R, pick } = require('./random.js'), RP = require('./replay.js'), CD = require('./choushi.js'), SM = require('./stamina.js');
 const r1 = v => Math.round(v * 10) / 10, short = i => VB.CLUBS[i].short, full = i => VB.CLUBS[i].name, KEY = ['pt', 'kl', 'bk', 'ace', 'dg', 'as'];
 const rosters = G => G.teams.map(T => T.p);
 const world = G => new Map(rosters(G).flatMap((P, club) => P.map(p => [p.pid, { p, club }])));
-const where = G => new Map([...world(G)].map(([id, x]) => [id, { club: x.club, name: x.p.name }]));
-// 全選手に通し番号を付ける。移籍しても番号は変わらない
+// 全選手に通し番号を付ける
 function ensure(W) {
   for (const T of W.G.teams) for (const p of T.p) if (!p.pid) p.pid = 'p' + String(++W.seq).padStart(3, '0');
   if (!W.st) Object.assign(W, { st: {}, stFrom: { s: W.G.season, w: W.G.rounds.length + 1 } }); // 個人成績。途中から集計を始めたときは stFrom に残す
@@ -45,12 +44,10 @@ function news(W, games, was, now, star, w, champ) {
 }
 const closing = (tb, s) => ({ head: `第${s}シリーズは${tb[0].name}が優勝`, lead: [`${tb[0].name}が${tb[0].w}勝${tb[0].l}敗で第${s}シリーズを制した。2位は${tb[1].name}、3位は${tb[2].name}。`, `次の第${s + 1}シリーズで、8チームが再び競い合う。`] });
 
-/* ---------- 移籍とけが ---------- */
-function moves(W, was, day) { // 1日の前後の所属を比べる。day.note と day.moves に書く
-  const now = world(W.G), out = [], tell = (pid, k, t) => { (day.note[pid] = day.note[pid] || []).push({ k, t }); };
-  for (const [id, x] of now) { const b = was.get(id), c = x.club; if (b && b.club === c) continue; out.push({ p: id, name: x.p.name, from: b ? b.club : null, to: c }); tell(id, 'join', b ? `${short(b.club)}から${short(c)}へ移籍。` : `${full(c)}に加入。`); }
-  for (const [id, b] of was) if (!now.has(id)) { out.push({ p: id, name: b.name, from: b.club, to: null }); tell(id, 'leave', `${full(b.club)}を退団。`); }
-  day.moves = out; const hurt = W.hurt || {}, h2 = {};
+/* ---------- けが ---------- */
+function hurts(W, day) { // 新しいけが人を day.note に書く
+  const now = world(W.G), tell = (pid, k, t) => { (day.note[pid] = day.note[pid] || []).push({ k, t }); };
+  const hurt = W.hurt || {}, h2 = {};
   for (const [id, x] of now) if (x.p.hurt) { h2[id] = 1; if (!hurt[id]) tell(id, 'hurt', 'けがで離脱。'); } W.hurt = h2;
 }
 
@@ -64,4 +61,4 @@ function summary(W) {
     players: P.map(p => ({ id: p.pid, name: p.name, nat: p.nat, role: p.role, h: p.h, ovr: r1(C.ovr(p)), sk: C.SK.map(k => Math.round(p[k])), nw: Math.ceil(p.nw || 0), tr: p.tr.map(t => VB.TRAIT[t][0]), bg: p.bg || [], cd: CD.show(W, p), hp: Math.round(SM.left(p) * 100), first: F.includes(p), out: p.hurt ? 'hurt' : '', st: W.st[p.pid] && W.st[p.pid].s === G.season ? W.st[p.pid].a : null, c: W.st[p.pid] ? W.st[p.pid].c : null })).sort((a, b) => b.first - a.first || b.ovr - a.ovr) }; });
   return { v: 1, s: G.season, w: G.rounds.length, teams, next: G.phase === 'season' ? [] : C.pairs(G), from: W.stFrom.s === G.season && W.stFrom.w > 1 ? W.stFrom.w : 0 };
 }
-module.exports = { crown, streak, rosters, ensure, world, where, playAll, moves, summary, closing, short };
+module.exports = { crown, streak, rosters, ensure, world, playAll, hurts, summary, closing, short };
