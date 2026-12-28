@@ -10,7 +10,7 @@ function run(W, date) {
   const G = W.G; if (W.last && date <= W.last) throw Error(`${date} はもう終わっています`); seed(`${W.seed}:${date}`); CD.start(W, date); W.no++; W.last = date;
   const was = L8.where(G), note = {}, tell = (pid, k, t) => { (note[pid] = note[pid] || []).push({ k, t }); }, played = new Map(), wake = TK.draw(G, tell);
   const day = { d: date, no: W.no, kind: G.phase === 'season' ? 'review' : 'match', ...(G.phase === 'season' ? review(W, tell) : match(W, note, tell, played)), wake, note };
-  L8.moves(W, was, day); SM.rest(L8.rosters(G).flat()); day.paper = PP.make(W, day, played); return day;
+  L8.moves(W, was, day); if (day.kind === 'match') CL.diaries(W, day); SM.rest(L8.rosters(G).flat()); day.paper = PP.make(W, day, played); return day;
 }
 
 /* ---------- 試合の日 ---------- */
@@ -19,8 +19,8 @@ function match(W, note, tell, played) { // played: 番号 → 試合に出た時
   const { was, now, ...lg } = L8.playAll(W, note), folk = L8.world(G), runs = G.teams.map((_, i) => L8.streak(G, i)), tb = table(G); for (const [id, x] of folk) played.set(id, x.p.name);
   C.after(G).forEach(([p, t]) => tell(p.pid, 'grow', `個性「${VB.TRAIT[t][0]}」に目覚める。`)); RL.settle(W, tell);
   // 1周の終わり。選手の交換のあと、監督が転向を考える(28試合目のあとは、総括の日に考える)
-  const lapped = C.nextDay(G), end = G.phase === 'season', turns = lapped && !end ? turned(W, tell) : [];
-  const nx = end ? [] : C.pairs(G), at = id => folk.get(id).p, clubs = CL.match(W, { ...lg, was, now, note, no: W.no, w, rkn, streak: i => runs[i], next: i => { const x = nx.find(x => x.includes(i)); return x ? x[0] === i ? x[1] : x[0] : null; }, name: id => at(id).name, role: id => at(id).role, club: i => [...folk].filter(([, x]) => x.club === i).map(([id]) => id) });
+  const lapped = C.nextDay(G); (lapped || []).forEach(([p, t, m]) => tell(p.pid, 'grow', `${m.name}から個性「${VB.TRAIT[t][0]}」を受け継ぐ。`)); const end = G.phase === 'season', turns = lapped && !end ? turned(W, tell) : [];
+  const nx = end ? [] : C.pairs(G), at = id => folk.get(id).p, clubs = CL.match(W, { ...lg, was, now, w, rkn, streak: i => runs[i], next: i => { const x = nx.find(x => x.includes(i)); return x ? x[0] === i ? x[1] : x[0] : null; }, name: id => at(id).name, role: id => at(id).role });
   return { s, w, rkn, clubs, was, runs, turns, table: tb, ...lg };
 }
 // 転向の知らせ

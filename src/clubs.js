@@ -26,7 +26,7 @@ const STAR = { L: ['守りの要の{n}は{dg}本の好守でチームを支え�
 const NEXT = ['次は{o}（{p}位）と対戦する。', '明日の相手は、{p}位の{o}。', '続く相手は{p}位の{o}だ。'];
 const fill = (t, o) => t.replace(/\{(\w+)\}/g, (_, k) => o[k]);
 const title = (c, id, win, h) => c && c.id === id ? win ? `優勝決定！ ${h}` : `優勝決定！ 黒星も、${c.left ? `残り${c.left}試合を前に` : ''}逃げ切る` : h;
-function match(W, x) { // x: { games, flows, was, now, streak, next, w, rkn, name(pid), role(pid), diary(id) }
+function match(W, x) { // x: { games, flows, was, now, streak, next, w, rkn, name(pid), role(pid) }
   const day = new Set(), out = [];
   for (let id = 0; id < 8; id++) {
     const say = chooser(W, id, day), i = x.games.findIndex(g => g.a === id || g.b === id), g = x.games[i], me = g.a === id ? 0 : 1, foe = me ? g.a : g.b, turn = L => me ? [L[1], L[0]] : L.slice(), flow = x.flows[i].map(f => me ? f.replace(/./g, c => 1 - c) : f), sets = g.sets.map(turn), won = turn(g.won), win = won[0] > won[1];
@@ -37,18 +37,24 @@ function match(W, x) { // x: { games, flows, was, now, streak, next, w, rkn, nam
     if (!c) { const n = L.filter(p => p.pt >= 3).length; if (id === 0 && sets.length === 3) lead.push(win ? 'スタミナ自慢のチームらしく、最後のセットまで動き続けた。' : '自慢のスタミナで第3セットまで粘ったが、及ばなかった。'); else if (id === 7 && n >= 5) lead.push(`${n}人が3得点以上と、全員バレーらしく攻撃を散らした。`); else if (id === 3 && ace.pt >= 9) lead.push(`${boss}監督が信頼を寄せるエースに、球を集めた。`); }
     if (win && x.w > 2 && before - foeRank >= 4) lead.push(`${foeRank}位の${o}を破る、価値ある1勝だ。`);
     const place = x.w > 1 && rank !== before ? `順位は${before}位から${rank}位に${rank < before ? '上がった' : '下がった'}。` : `順位は${rank}位。`; lead.push(place); if (x.champ && x.champ.id === id) lead.push(`${x.rkn}の優勝が決まった。`); const nx = x.next(id); if (nx !== null) lead.push(fill(say(NEXT), { o: short(nx), p: x.now.indexOf(nx) + 1 }));
-    out.push({ id, g: i, head: title(x.champ, id, win, A.head), scene: A.scene, star: hero, color, rank: place, lead, say: say(VOICE[id][win ? 'win' : 'lose']), boss: C.BOSS[id].name, diary: diary(say, x, id, L, win) });
+    out.push({ id, g: i, head: title(x.champ, id, win, A.head), scene: A.scene, star: hero, color, rank: place, lead, say: say(VOICE[id][win ? 'win' : 'lose']), boss: C.BOSS[id].name });
   }
   return out;
 }
 // 日記は1チーム2人。1人はその日の出来事のあった選手、もう1人は試合に出た選手。汐見の土地の話は、ほかのチームでは使わない
 const KIND = ['join', 'hurt', 'grow', 'best'], ok = (id, L) => id ? L.filter(t => !/海|汐見/.test(t)) : L;
-function diary(say, x, id, L, win) {
-  const out = [], put = (p, k) => { const T = ok(id, W8.lines(k, p)); if (T.length && out.length < 2 && !out.some(d => d.p === p)) out.push({ p, name: x.name(p), t: say(T) }); }, ev = L.map(r => r.p).concat(x.club(id)).flatMap(p => (x.note[p] || []).map(e => [p, e.k])).filter(e => KIND.includes(e[1]) && (win || e[1] !== 'best')).sort((a, b) => KIND.indexOf(a[1]) - KIND.indexOf(b[1]));
-  if (ev[0]) put(...ev[0]); const no = x.no % Math.max(1, L.length); for (const r of [...L.slice(no), ...L.slice(0, no)]) put(r.p, win ? 'win' : 'lose'); return out;
+// 移籍とけがは試合のあとに決まるので、日記は1日の最後に、その時点の顔ぶれで書く
+function diaries(W, day) {
+  const seen = new Set(), of = p => day.note[p] || [];
+  for (const c of day.clubs) {
+    const g = day.games[c.g], me = g.a === c.id ? 0 : 1, win = g.won[me] > g.won[1 - me], T = W.G.teams[c.id].p, name = new Map(T.map(p => [p.pid, p.name])), say = chooser(W, `d${c.id}`, seen), out = c.diary = [];
+    const put = (p, k) => { const L = ok(c.id, W8.lines(k, p)); if (L.length && out.length < 2 && !out.some(d => d.p === p)) out.push({ p, k, name: name.get(p), t: say(L) }); };
+    const ev = T.flatMap(p => of(p.pid).map(e => [p.pid, e.k])).filter(e => KIND.includes(e[1]) && (win || e[1] !== 'best')).sort((a, b) => KIND.indexOf(a[1]) - KIND.indexOf(b[1])); for (const e of ev) if (!out.length) put(...e);
+    const L = g.st[me].map(r => r[0]).filter(p => name.has(p)), no = W.no % Math.max(1, L.length); for (const p of [...L.slice(no), ...L.slice(0, no)]) put(p, win ? 'win' : 'lose');
+  }
 }
 function review(W, x) { // x: { table, s, turns }
   const day = new Set(), n = x.table.length; return x.table.map((t, k) => { const id = t.id, say = chooser(W, id, day), r = k + 1, T = x.turns.filter(z => z.club === id), lead = [`${full(id)}の第${x.s}シリーズは、${t.w}勝${t.l}敗の${r}位で幕を閉じた。`]; if (T.length) lead.push(`新しいシリーズへ向けて、${T.slice(0, 2).map(z => `${z.name}を${z.from}から${z.to}へ`).join('、')}転向させる。`); if (!T.length) lead.push('新しいシリーズも、今の役割のまま戦う方針だ。');
     return { id, g: -1, head: r === 1 ? `第${x.s}シリーズを制覇、${t.w}勝${t.l}敗で優勝` : r <= 3 ? `${r}位で第${x.s}シリーズを終える、上位を守る` : r <= 5 ? `第${x.s}シリーズは${r}位、中位から次をうかがう` : `苦しんだ第${x.s}シリーズ、${r}位で終える`, lead, say: say(SEASON[r <= 3 ? 'up' : r <= 5 ? 'mid' : 'low']), boss: C.BOSS[id].name, diary: [] }; }).sort((a, b) => a.id - b.id);
 }
-module.exports = { title, match, review, chooser, short, full, fill };
+module.exports = { title, match, diaries, review, chooser, short, full, fill };

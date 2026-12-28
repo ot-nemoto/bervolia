@@ -192,7 +192,7 @@ const VB = (() => {
     if (M.setOver) return res;
     // 疲れた先発を、同じ役割の控えに代える(各枠1回、1セット3人まで)
     for (const t of M.t) { if (t.subs >= 3) continue; const v = q => (q.atk + q.blk + tall(q, 'atk') + tall(q, 'blk') + q.rec * .5) * (1 - q.f * .4);
-      for (let s = 1; s < 6; s++) { const p = t.p[t.slots[s]]; if (p.f < .42 || t.pair[s] || R() > .3) continue; const b = t.p.findIndex((q, i) => i > 6 && q.role === p.role && !t.slots.includes(i) && !Object.values(t.pair).some(x => x.b === i) && v(q) > v(p)); if (b > 0) { t.pair[s] = { a: t.slots[s], b }; t.slots[s] = b; t.subs++; break; } } }
+      for (let s = 1; s < 6; s++) { const p = t.p[t.slots[s]]; if (p.f < .42 || t.pair[s] || R() > .3) continue; const b = t.p.findIndex((q, i) => i > 6 && !q.hurt && q.role === p.role && !t.slots.includes(i) && !Object.values(t.pair).some(x => x.b === i) && v(q) > v(p)); if (b > 0) { t.pair[s] = { a: t.slots[s], b }; t.slots[s] = b; t.subs++; break; } } }
     // 4点続けて取られたら、タイムアウトを考える
     if (Math.abs(M.run) >= 4 && R() < .6) timeout(M, M.run > 0 ? 1 : 0);
     return res;

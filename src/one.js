@@ -5,7 +5,7 @@ const KEEP = ['season', 'mi', 'rounds', 'phase', 'target', 'bo'], DROP = ['bm', 
 function migrate(W) {
   const G = W.G; if (!G.squad) return; const line = G.line || [], hit = G.squad.filter(p => C.hitter(p) && p.bm), setter = line[0], tie = hit.length ? Math.round(avg(hit.map(p => p.bm[setter] || 0))) : 50;
   const own = [...line.map(n => G.squad.find(p => p.n === n)).filter(Boolean), ...G.squad.filter(p => !line.includes(p.n))];
-  for (const p of own) { p.bd = tie; if (p.out && p.out.k === 'hurt') p.hurt = p.out.w; }
+  for (const p of own) { p.bd = tie; if (p.out && p.out.k === 'hurt') { p.hurt = p.out.w; W.hurt = { ...W.hurt, [p.pid]: 1 }; } } // W.hurt: けがを知らせ済みの選手
   const teams = [slots(own), ...G.teams.map(T => T.p)]; for (const P of teams) for (const p of P) for (const k of DROP) delete p[k];
   W.G = { v: 3, ...Object.fromEntries(KEEP.map(k => [k, G[k]])), order: G.order.map(i => i + 1), teams: teams.map(p => ({ p })) };
   W.leagues = (W.leagues || []).map(x => ({ s: x.s, champ: x.champ, d: x.d })); for (const k of ['coach', 'pol', 'polLog', 'coaches', 'prev', 'streak', 'people', 'meta', 'rested', 'diarySeen', 'words']) delete W[k];

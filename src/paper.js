@@ -33,7 +33,7 @@ function make(W, day, played) {
   const fin = W.G.phase === 'season', crown = day.champ ? [L8.crown(day.s, day.champ) + (day.champ.id === M.id ? '' : `${short(day.champ.id)}はこの日敗れたが、追うチームも届かなかった。`)] : [];
   const col = M.c.color ? [M.c.color] : [];
   return { ...base, type: M.type, big: fill(say(Y.big), M.o), sub: fill(say(Y.sub), M.o), g: M.i, m: M.m, id: M.id, foe: M.foe, hero: { ...M.ace, st: stat(M.ace) },
-    lead: [...crown, M.c.lead[0], ...body(M), ...(sets ? [sets] : []), M.c.star, ...col, lose(M), `${short(M.id)}の${last(boss(M.id))}監督は「${tell(M.id).replace(/。$/, '')}」と振り返った。`, (fin ? M.c.rank.replace('順位は', '最終順位は') : `${short(M.id)}の${M.c.rank}`)], say: [[boss(M.foe), short(M.foe), tell(M.foe)]], voice: (([k]) => k ? { p: k.name, t: k.t } : null)(M.c.diary),
+    lead: [...crown, M.c.lead[0], ...body(M), ...(sets ? [sets] : []), M.c.star, ...col, lose(M), `${short(M.id)}の${last(boss(M.id))}監督は「${tell(M.id).replace(/。$/, '')}」と振り返った。`, (fin ? M.c.rank.replace('順位は', '最終順位は') : `${short(M.id)}の${M.c.rank}`)], say: [[boss(M.foe), short(M.foe), tell(M.foe)]], voice: (k => k ? { p: k.name, t: k.t } : null)(M.c.diary.find(x => !['join', 'hurt'].includes(x.k))),
     games: G.slice(1).map(z => ({ g: z.i, m: z.m, id: z.id, foe: z.foe, head: z.c.head, text: [...body(z), z.c.star, lose(z)], say: [[boss(z.id), short(z.id), tell(z.id)], [boss(z.foe), short(z.foe), tell(z.foe)]] })) };
 }
 module.exports = { make };

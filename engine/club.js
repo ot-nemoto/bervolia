@@ -46,10 +46,10 @@ const CLUB = ((VB) => {
 
   // 試合のあと。連係が育ち、先発は2つ目の個性に目覚めることがある。戻り値: 目覚めた [選手, 個性]
   function after(G) { const out = []; G.teams.forEach(T => T.p.forEach((p, s) => { p.bd = Math.min(100, p.bd + 4); if (s < 7 && p.tr.length < 2 && R() < .05) { const t = rollTrait(p.role, [...p.tr, 'nerv', 'moody', 'slow']); p.tr.push(t); out.push([p, t]); } })); return out; }
-  // 次の日へ。戻り値: 1周(7試合)が終わったか。28試合が終わったら、次は総括の日(phase: 'season')
+  // 次の日へ。戻り値: 1周(7試合)が終わったら、個性を受け継いだ [選手, 個性, 先輩] の並び。途中なら null。28試合が終わったら、次は総括の日(phase: 'season')
   function nextDay(G) {
-    const end = G.mi === rounds(G) - 1, lapped = (G.mi + 1) % G.order.length === 0;
-    if (lapped) { api.lapEnd(G); if (end) { G.phase = 'season'; G.teams.forEach(T => T.p.forEach(p => { delete p.hurt; })); return true; } fixture(G); }
+    const end = G.mi === rounds(G) - 1, lapped = (G.mi + 1) % G.order.length === 0 ? api.lapEnd(G) : null;
+    if (lapped) { if (end) { G.phase = 'season'; G.teams.forEach(T => T.p.forEach(p => { delete p.hurt; })); return lapped; } fixture(G); }
     G.mi++; api.daily(G); return lapped;
   }
   function newSeason(G) { G.season++; G.mi = 0; fixture(G); G.rounds = []; G.phase = 'prep'; api.daily(G); }
