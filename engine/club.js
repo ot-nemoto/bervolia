@@ -24,8 +24,8 @@ const CLUB = ((VB) => {
   /* ---------- 試合 ---------- */
   // リーグの特色。シリーズごとに順番に変わる。全チームの能力がその方向に寄る
   const THEME = [['標準', {}], ['守備のリーグ', { rec: 4, atk: -2 }], ['高さのリーグ', { blk: 4, rec: -3 }], ['サーブのリーグ', { srv: 5, blk: -2 }], ['強打のリーグ', { atk: 4, rec: -3 }]], theme = G => THEME[(G.season - 1) % THEME.length];
-  // その日の試合に出す姿。調子(src/choushi.js)・疲れ(src/stamina.js)・慣れ・リーグの特色の分を、能力の写しに直接足し引きする
-  const side = (G, i) => { const th = theme(G)[1]; return { ...VB.CLUBS[i], p: G.teams[i].p.map(p => { const q = { ...p, f: 0, st: {} }, v = api.cond(q) - api.worn(q) - (q.nw || 0) * .4; SK.forEach(k => q[k] += v + (th[k] || 0)); delete q.nw; return q; }) }; };
+  // その日の試合に出す12人(サブ外を除く)の姿。調子(src/choushi.js)・疲れ(src/stamina.js)・慣れ・リーグの特色の分を、能力の写しに直接足し引きする
+  const side = (G, i) => { const th = theme(G)[1]; return { ...VB.CLUBS[i], p: G.teams[i].p.slice(0, api.BENCH).map(p => { const q = { ...p, f: 0, st: {} }, v = api.cond(q) - api.worn(q) - (q.nw || 0) * .4; SK.forEach(k => q[k] += v + (th[k] || 0)); delete q.nw; return q; }) }; };
   // 能力が高くなっても同じように試合ができるように、両チームから同じだけ引いて計算する
   function level(M) { const L = [...M.t[0].p.slice(0, 7), ...M.t[1].p.slice(0, 7)]; M.off = Math.max(0, L.reduce((a, p) => a + ovr(p), 0) / 14 - 74); return M; }
   const newMatch = (G, a, b) => level(VB.match(side(G, a), side(G, b), G.target, G.bo));
