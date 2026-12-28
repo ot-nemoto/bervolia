@@ -30,7 +30,6 @@ main:focus{outline:0}
 .rows>li{padding:12px 0;border-top:1px solid var(--line)}.rows>li:last-child{border-bottom:1px solid var(--line)}.rows p{font-size:15px}
 .why{color:var(--soft)}.why b{color:var(--ink)}
 .diary li{background:var(--field);border-radius:10px;padding:14px 16px}.diary{display:grid;gap:10px}
-.guess{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0 8px}
 table{border-collapse:collapse;width:100%;font-size:15px}th,td{padding:8px 6px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}th{font-size:13px;color:var(--soft);font-weight:700}
 th:first-child,td:first-child,.l{text-align:left!important}td.wrap{white-space:normal}.scroll{overflow-x:auto}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,310px),1fr));gap:10px}
@@ -39,7 +38,6 @@ th:first-child,td:first-child,.l{text-align:left!important}td.wrap{white-space:n
 .tag{display:inline-block;background:var(--ink);color:var(--bg);border-radius:4px;padding:0 8px;font-size:13px;font-weight:700;margin-right:6px}
 .seg{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}.seg button{padding:4px 12px}
 .facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:12px}.facts dt{font-size:13px;color:var(--soft)}.facts dd{font-size:26px;line-height:1.2}
-.bar{height:10px;background:var(--line);border-radius:5px;overflow:hidden;margin:6px 0}.bar i{display:block;height:100%;background:var(--mark)}
 .chart{display:block;width:100%;height:auto;touch-action:pan-y}.chart text{fill:var(--soft);font:500 12px "Zen Kaku Gothic New",sans-serif}.chart .grid{stroke:var(--line);stroke-width:1}.chart .ln{fill:none;stroke:var(--mark);stroke-width:2;stroke-linejoin:round}.chart .dot{fill:var(--mark);stroke:var(--bg);stroke-width:2}.chart .cur[hidden]{display:none}.chart .cur{stroke:var(--soft);stroke-width:1}
 .flows{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px 20px}
 #tip{position:fixed;z-index:5;background:var(--ink);color:var(--bg);border-radius:6px;padding:6px 10px;font-size:14px;line-height:1.4;pointer-events:none;max-width:240px}

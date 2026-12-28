@@ -1,4 +1,4 @@
-// 選手の顔ぶれ。8チーム×12人の96人だけで続け、新しい選手は入れない。移籍は、同じ役割の選手どうしの1対1の交換だけ(engine/market.js、src/manager.js)
+// 選手の顔ぶれ。8チーム×12人の96人だけで続け、新しい選手は入れない。移籍は、同じ役割の選手どうしの1対1の交換だけ(engine/market.js)
 // ここでは、新しい選手が入っていたころのデータ(開発・本番)を1回だけ直す。名前を絵(site/art.js)と同じ名前にそろえ、入った選手を外して、去った選手を元のチームに戻す
 const fs = require('fs'), path = require('path'), { VB, C } = require('./game.js'), NM = require('./names.js');
 // 番号/名前/チーム/役割/身長/能力(C.SK の順)/個性/特性/出身国。2026-12-28 の姿で、去った選手を戻すときに使う
@@ -35,7 +35,7 @@ const BASE = new Map(`
   p088/明石 夏芽/7/OP/180/77,57,81,61,45,42/-/-/- | p089/塩屋 杏/7/OH/179/68,61,57,68,49,59/iron/-/- | p090/マルティナ・モレッティ/7/MB/192/78,68,61,41,48,68/slow/-/イタリア
   p091/高砂 乃愛/7/L/162/50,45,73,70,58,65/-/-/- | p092/灘 泉/7/S/173/59,64,53,58,70,58/brain/-/- | p093/相沢 雫/7/OH/179/78,71,66,60,33,52/iron/-/-
   p094/垂水 由紀/7/MB/182/50,74,72,41,44,80/-/-/- | p095/矢野 友香/7/OP/182/76,64,63,59,45,54/slow/-/- | p096/椎名 千里/7/L/157/40,58,74,71,67,50/clutch/-/-`.trim().split(/\s*[|\n]\s*/).map(s => { const [pid, name, club, role, h, sk, tr, bg, nat] = s.split('/'), L = x => x === '-' ? [] : x.split(','); return [pid, { pid, name, club: +club, role, h: +h, ...Object.fromEntries(sk.split(',').map((v, i) => [C.SK[i], +v])), tr: L(tr), bg: L(bg).map(x => x.split(':')).map(([k, n]) => [k, +n]), nat: nat === '-' ? '' : nat }]; }));
-const REAL = 'shiomi', rosters = G => [G.squad, ...G.teams.map(T => T.p)];
+const REAL = 'shiomi', rosters = G => G.teams.map(T => T.p);
 
 // W: 保存した世界。out: ページのデータの場所。戻り値は直した世界
 function migrate(W, out) {
@@ -43,24 +43,18 @@ function migrate(W, out) {
   if (real) { // 入れ替わる名前(A→B と C→A)があるので、まとめて1回で置き換える
     const fix = NM.swap(rosters(W.G).flat().filter(p => BASE.has(p.pid) && BASE.get(p.pid).name !== p.name).map(p => [p.name, BASE.get(p.pid).name])); NM.pages(out, fix); W = JSON.parse(fix(JSON.stringify(W)));
     for (const p of rosters(W.G).flat()) { const b = BASE.get(p.pid); if (!b) continue; if (b.nat) p.nat = b.nat; else delete p.nat; }
-    if (rosters(W.G).flat().some(p => !BASE.has(p.pid))) restore(W, out);
+    if (rosters(W.G).some(P => P.length !== 12 || P.some(p => !BASE.has(p.pid)))) restore(W, out);
   }
-  Object.assign(W.G, { cand: [], fa: [], list: [], offer: null, spq: [] }); if (W.G.ev && W.G.ev.id === 'tip') W.G.ev = null; W.meta = { bought: 0 }; W.cast = { d: real ? W.last : '' }; return W;
+  W.cast = { d: real ? W.last : '' }; return W;
 }
-// 相手チームの並び(先発7人と控え5人)
-const SLOT = ['S', 'OH', 'MB', 'OP', 'OH', 'MB', 'L', 'S', 'OH', 'MB', 'OP', 'L'];
 // 全員を元のチームに戻す。今いる選手は、伸びた能力や成績をそのまま持って戻る
 function restore(W, out) {
   const G = W.G, at = new Map(rosters(G).flatMap((P, club) => P.map(p => [p.pid, { p, club }]))), home = i => [...BASE.values()].filter(b => b.club === i), moved = [...BASE.values()].filter(b => !at.has(b.pid) || at.get(b.pid).club !== b.club);
-  const take = b => { const x = at.get(b.pid); if (x) { if (x.p.role !== b.role) for (const k of ['nw', 'rs', 'tn']) delete x.p[k]; return Object.assign(x.p, { role: b.role }); } const { club, nat, ...p } = b; return { ...p, ...(nat ? { nat } : {}), n: 0, f: 0, st: {}, age: 24, pot: Math.round(C.skill(p)) }; };
-  const lost = rosters(G).flat().filter(p => !BASE.has(p.pid)).map(p => p.name); C.E = true; for (const p of G.squad.slice()) if (!BASE.has(p.pid) || BASE.get(p.pid).club) C.drop(G, p.n);
-  G.teams.forEach((T, i) => { const L = home(i + 1).map(take); T.p = SLOT.map(r => L.splice(L.findIndex(p => p.role === r), 1)[0]); T.p.forEach(p => { p.bd = p.bd ?? 30; }); for (const b of moved.filter(b => b.club === i + 1)) C.place(G, i, T.p.findIndex(p => p.pid === b.pid), T.p.find(p => p.pid === b.pid)); });
-  for (const b of moved.filter(b => !b.club)) { C.join(G, take(b)); G.alum = (G.alum || []).filter(a => a.name !== b.name); }
-  for (const p of G.squad) if (W.people[p.pid]) { delete W.people[p.pid].to; delete W.people[p.pid].now; }
-  G.alum = (G.alum || []).filter(a => !lost.includes(a.name)); C.fixLine(G); const page = id => path.join(out, 'players', id + '.json');
-  for (const b of moved) if (fs.existsSync(page(b.pid))) { const P = JSON.parse(fs.readFileSync(page(b.pid))); P.club = b.club; P.ev.push([W.last, 'join', `${b.club ? VB.FOES[b.club - 1].name : '汐見ウェーブス'}に戻る。`]); fs.writeFileSync(page(b.pid), JSON.stringify(P)); }
-  const gone = [...new Set([...at.keys(), ...Object.keys(W.people), ...Object.keys(W.st || {})])].filter(id => !BASE.has(id)); for (const id of gone) { for (const o of [W.people, W.st, W.cd && W.cd.v, W.hp && W.hp.v, W.hurt]) if (o) delete o[id]; fs.rmSync(page(id), { force: true }); }
-  W.prev = W.prev.filter(id => !gone.includes(id)); W.rested = (W.rested || []).filter(id => !gone.includes(id));
+  const take = b => { const x = at.get(b.pid); if (x) { if (x.p.role !== b.role) for (const k of ['nw', 'rs', 'tn']) delete x.p[k]; return Object.assign(x.p, { role: b.role }); } const { club, nat, ...p } = b; return { ...p, ...(nat ? { nat } : {}), n: 0, f: 0, st: {}, age: 24, bd: 30 }; };
+  const page = id => path.join(out, 'players', id + '.json');
+  G.teams.forEach((T, i) => { const L = home(i).map(take); T.p = C.SLOT.map(r => L.splice(L.findIndex(p => p.role === r), 1)[0]); }); for (const b of moved) { const P = G.teams[b.club].p; C.put(G, b.club, P.findIndex(p => p.pid === b.pid), P.find(p => p.pid === b.pid)); } G.teams.forEach((_, i) => C.tidy(G, i));
+  for (const b of moved) if (fs.existsSync(page(b.pid))) { const P = JSON.parse(fs.readFileSync(page(b.pid))); P.club = b.club; P.ev.push([W.last, 'join', `${VB.CLUBS[b.club].name}に戻る。`]); fs.writeFileSync(page(b.pid), JSON.stringify(P)); }
+  const dir = path.join(out, 'players'), gone = [...new Set([...at.keys(), ...Object.keys(W.st || {}), ...(fs.existsSync(dir) ? fs.readdirSync(dir).filter(f => /^p\d+\.json$/.test(f)).map(f => f.slice(0, -5)) : [])])].filter(id => !BASE.has(id)); for (const id of gone) { for (const o of [W.st, W.cd && W.cd.v, W.hp && W.hp.v, W.hurt]) if (o) delete o[id]; fs.rmSync(page(id), { force: true }); }
 }
 // 観戦の記録は、毎回 R2 から前の名前のまま戻ってくる。番号で選手を見つけて直す(何度直しても同じ)
 const replays = (W, dir) => { if (W.cast.d) NM.replays(dir, W.cast.d, s => { const x = JSON.parse(s); let n = 0; for (const t of x.t) for (const q of t.p) { const b = BASE.get(q[5]); if (b && b.name !== q[1]) { q[1] = b.name; n++; } } return n ? JSON.stringify(x) : s; }); };
