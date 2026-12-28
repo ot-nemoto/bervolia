@@ -1,6 +1,6 @@
 // 体力。全選手が持ち、試合で減って一晩で戻る。戻りきらなかった分は次の日に残る。最大はスタミナ(p.sta)で決まる
 // p.hp: 残っている体力の割合(0〜1)。満タンのときは持たない
-const { VB, C } = require('./game.js'), CD = require('./choushi.js');
+const { VB, C } = require('./game.js'), { add } = require('./jump.js');
 const PER = 10, USE = 480, REST = .6, WAVE = .01, DROP = 30; // スタミナ1あたりの体力 / 平均的な試合に最後まで出て、よく動いた選手が減る量 / 一晩で戻る割合 / 調子1で、減り方と戻り方がどれだけ変わるか / 体力が空のとき、能力がいくつ下がるか
 const RALLY = 101, BASE = .87, WORK = { at: .008, bk: .008, dg: .005 }; // 平均的な試合の得点の数 / 何もしなくても減る分と、打つ・止める・拾う1回で増える分
 const clamp = v => Math.max(0, Math.min(1, v)), r3 = v => Math.round(v * 1000) / 1000, left = p => p.hp ?? 1, max = p => Math.max(1, p.sta) * PER;
@@ -25,10 +25,7 @@ function rest(people) { for (const p of people) if (p.hp !== undefined) set(p, l
 
 // スタミナのなかったころのデータを直す。スタミナを40〜80で決め、60との差をほかの5つから足し引きして、合計を守る
 function migrate(W) {
-  if (W.sta) return; W.sta = 1; const G = W.G, five = C.SK.filter(k => k !== 'sta'), in5 = n => five[Math.floor(CD.dice(n) * five.length)];
-  for (const p of G.teams.flatMap(T => T.p)) {
-    delete p.c; if (p.sta !== undefined) continue; const id = `${W.seed}:${p.pid || p.name}:スタミナ`, d = Math.round((CD.dice(id + 1) + CD.dice(id + 2) + CD.dice(id + 3) - 1.5) * 27), s = Math.sign(d); p.sta = 60 + Math.max(-20, Math.min(20, d));
-    const from = five.indexOf(in5(id + 4)); for (let n = Math.abs(p.sta - 60), i = 0; n && i < 500; i++) { const k = five[(from + i) % five.length]; if (p[k] - s < 20) continue; p[k] -= s; n--; }
-  }
+  if (W.sta) return; W.sta = 1;
+  for (const p of W.G.teams.flatMap(T => T.p)) { delete p.c; if (p.sta === undefined) add(p, 'sta', `${W.seed}:${p.pid || p.name}:スタミナ`); }
 }
 module.exports = { PER, USE, REST, WAVE, DROP, left, max, note, spend, rest, migrate };

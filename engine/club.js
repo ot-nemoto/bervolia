@@ -4,16 +4,16 @@
 const CLUB = ((VB) => {
   const LAPS = 4; // 1シリーズは、総当たりを何周するか
   const R = Math.random, ri = (a, b) => a + Math.floor(R() * (b - a + 1)), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), pick = a => a[R() * a.length | 0];
-  const SK = ['atk', 'blk', 'srv', 'rec', 'set', 'sta']; // sta: スタミナ。試合の計算には使わず、体力の最大を決める(src/stamina.js)
+  const SK = ['atk', 'blk', 'srv', 'rec', 'set', 'sta', 'jmp']; // sta: スタミナ。試合の計算には使わず、体力の最大を決める(src/stamina.js) / jmp: ジャンプ。身長に足して、スパイクとブロックの高さになる(VB.tall)。増やすときは後ろに足す
   const WT = { S: { set: .5, rec: .15, srv: .15, blk: .1, atk: .1 }, OH: { atk: .4, rec: .3, srv: .15, blk: .15 }, MB: { blk: .45, atk: .35, srv: .2 }, OP: { atk: .5, blk: .25, srv: .25 }, L: { rec: .85, set: .15 } };
   const ROLE = Object.keys(WT), SPOT = [...VB.ROLES, 'L'];
-  // 監督の判断に使う総合力。ポジション r で使ったときの、能力値に身長の分を足した値
+  // 監督の判断に使う総合力。ポジション r で使ったときの、能力値に高さ(身長とジャンプ)の分を足した値
   const ovr = (p, r) => Object.entries(WT[r]).reduce((a, [k, w]) => a + (p[k] + VB.tall(p, k)) * w, 0);
   const rollTrait = role => pick(VB.fits(role));
 
   /* ---------- 能力の割り振り ---------- */
-  // 登場する選手の能力の合計は、全員同じ360。配分だけが違い、その後の差は特性でつく
-  const SHAPE = { S: [50, 54, 60, 60, 76, 60], OH: [72, 60, 60, 64, 44, 60], MB: [70, 74, 60, 50, 46, 60], OP: [74, 64, 64, 52, 46, 60], L: [51, 51, 57, 79, 62, 60] }; // ポジションごとの配分の傾向。新しい世界の始まりだけに使う
+  // 登場する選手の能力の合計は、全員同じ420。配分だけが違い、その後の差は特性でつく
+  const SHAPE = { S: [50, 54, 60, 60, 76, 60, 60], OH: [72, 60, 60, 64, 44, 60, 60], MB: [70, 74, 60, 50, 46, 60, 60], OP: [74, 64, 64, 52, 46, 60, 60], L: [51, 51, 57, 79, 62, 60, 60] }; // ポジションごとの配分の傾向。新しい世界の始まりだけに使う
   const total = SK.length * 60, sum = p => SK.reduce((a, k) => a + p[k], 0);
   function fitSum(p) { // 配分の形を保ったまま、合計を整数でぴったり合わせる
     const hi = 94, d = (total - sum(p)) / SK.length; SK.forEach(k => p[k] = clamp(Math.round(p[k] + d), 20, hi));
@@ -25,8 +25,8 @@ const CLUB = ((VB) => {
   // その日の先発7人の姿。調子(src/choushi.js)と疲れ(src/stamina.js)の分を、能力の写しに直接足し引きする
   const side = (G, i) => ({ ...VB.CLUBS[i], p: G.teams[i].p.slice(0, 7).map(p => { const q = { ...p, f: 0, st: {} }, v = api.cond(q) - api.worn(q); SK.forEach(k => q[k] += v); return q; }) });
   // 判定の基準。能力ごとに、その能力を使うポジションの先発(両チーム)の平均を出し、いつも REF の高さで試合をしたことにする
-  const REL = { atk: ['OH', 'MB', 'OP'], blk: ['OH', 'MB', 'OP'], srv: ['S', 'OH', 'MB', 'OP'], rec: ['OH', 'L'], set: ['S'] };
-  const REF = { atk: 76.7, blk: 67.9, srv: 62, rec: 74.8, set: 84.3 }; // 決まり方のつり合いを決める高さ。新しい世界の始まりの先発に近い
+  const REL = { atk: ['OH', 'MB', 'OP'], blk: ['OH', 'MB', 'OP'], srv: ['S', 'OH', 'MB', 'OP'], rec: ['OH', 'L'], set: ['S'], jmp: ['OH', 'MB', 'OP'] };
+  const REF = { atk: 76.7, blk: 67.9, srv: 62, rec: 74.8, set: 84.3, jmp: 60 }; // 決まり方のつり合いを決める高さ。新しい世界の始まりの先発に近い
   const mean = (L, k) => { const M = L.filter(p => REL[k].includes(p.role)); return M.reduce((a, p) => a + p[k], 0) / M.length; };
   function level(M) { const F = M.t.flatMap(t => t.p); for (const k in REL) M.ok[k] = mean(F, k) - REF[k]; return M; }
   const newMatch = (G, a, b) => level(VB.match(side(G, a), side(G, b), G.target, G.bo));

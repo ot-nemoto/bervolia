@@ -58,7 +58,7 @@ const VB = (() => {
     slots: [0, 1, 2, 3, 4, 5], rot: [0, 1, 2, 3, 4, 5], to: 2, hist: [], lane: { L: [0, 0], Q: [0, 0], R: [0, 0], B: [0, 0] }, err: 0 });
   // bo: 1=1セット勝負, 3=2セット先取(最終セットは15点)
   // ok: 能力ごとの、試合の平均と基準との差(club.js の level が入れる)。どの能力からも引くので、全体が育っても同じように試合ができる
-  const match = (a, b, target, bo = 1) => ({ ok: { atk: 0, blk: 0, srv: 0, rec: 0, set: 0 }, bo, base: target, sets: [], won: [0, 0], setOver: false, srv1: null, t: [team(a), team(b)], sc: [0, 0], srv: R() < .5 ? 0 : 1, run: 0, target, over: false, log: [] });
+  const match = (a, b, target, bo = 1) => ({ ok: { atk: 0, blk: 0, srv: 0, rec: 0, set: 0, jmp: 0 }, bo, base: target, sets: [], won: [0, 0], setOver: false, srv1: null, t: [team(a), team(b)], sc: [0, 0], srv: R() < .5 ? 0 : 1, run: 0, target, over: false, log: [] });
   // run: 正=左(0)のチームの連続得点, 負=右(1)のチームの連続得点。左と右で、計算に違いはない
 
   const posOf = (t, s) => t.rot.indexOf(s) + 1;
@@ -79,15 +79,17 @@ const VB = (() => {
     if (kind === 'defend') { const r = sF ? 0 : 3, br = sF ? 3 : 0; F[q.f] = [8.3, 1.9]; F[q.m] = [8.3, 4.5]; F[r] = [8.3, 7.1]; F[q.l] = [2.8, 1.8]; F[q.b] = [1.4, 4.5]; F[br] = [2.8, 7.2]; }
     return Object.assign(F, o);
   };
-  // 身長の効果: 178cmを基準に、1cmごとにスパイク0.3・ブロック0.45
+  // 高さの効果: 高さは 身長+(ジャンプ-60)cm。178cmを基準に、1cmごとにスパイク0.3・ブロック0.45。o: 試合の平均と基準との差(M.ok.jmp)
   const SPIKE = 4; // 疲れが入ると守りが有利になるので、スパイクの決定率が元と同じになるように足す
-  const HT = { atk: .3, blk: .45 }, tall = (p, k) => HT[k] ? (p.h - 178) * HT[k] : 0;
+  const HT = { atk: .3, blk: .45 }, tall = (p, k, o = 0) => HT[k] ? (p.h + (p.jmp ?? 60) - 60 - o - 178) * HT[k] : 0;
+  const TOSS = .5, SETTER = 84.3, LIFT = 4.8; // トス1あたり、打つ力に足す数 / 平均的なセッターのトス / そのとき打つ力に足す数
+  const CHEER = { up: .2, calm: .7 }; // ムードメーカー: 全員に足す数 / 続けて取られたときの落ち込みを何倍にするか
   let MOOD = [false, false]; // ムードメーカーがコートにいるか(ラリーごとに更新)
   const isLate = M => Math.max(...M.sc) >= M.target - 5, isEarly = M => M.sc[0] + M.sc[1] < M.target * .5;
   const eff = (M, side, p, k) => {
-    let run = clamp(side ? -M.run : M.run, -4, 4), b = 0; if (run < 0 && MOOD[side]) run *= .4; if (has(p, 'moody')) run *= 2.6; 
+    let run = clamp(side ? -M.run : M.run, -4, 4), b = 0; if (run < 0 && MOOD[side]) run *= CHEER.calm; if (has(p, 'moody')) run *= 2.6; 
     if (has(p, 'slow')) b += isEarly(M) ? -4 : 2.5; if (isLate(M)) b += has(p, 'clutch') ? 5 : has(p, 'nerv') ? -5 : 0;
-    return (p[k] + tall(p, k) - M.ok[k]) * (1 - p.f * .22) + run * .9 + b + (MOOD[side] ? .8 : 0);
+    return (p[k] + tall(p, k, M.ok.jmp) - M.ok[k]) * (1 - p.f * .22) + run * .9 + b + (MOOD[side] ? CHEER.up : 0);
   };
   const add = (p, k, v = 1) => p.st[k] = (p.st[k] || 0) + v;
   const tire = (p, v) => p.f = Math.min(1, p.f + v);
@@ -153,7 +155,7 @@ const VB = (() => {
         push({ side, by: s, act: 'set', to: W(side, hit[0], hit[1], 2.95), h: lane === 'Q' ? .35 : g === 1 ? 2.1 : lane === 'B' ? 1.3 : 1.5, d: lane === 'Q' ? .5 : g === 1 ? 1.25 : 1, F: { [side]: form(M, side, 'attack', { [s]: sp, [hs]: hit }), [o]: FO }, block: { side: o, s: bl }, lane, g, mb: qf.m,
           say: `${setter.name}のトスは${LANE[lane]}${lane === 'Q' ? '！' : 'へ'}`, term: { L: 'left', Q: 'quick', R: 'right', B: 'back' }[lane] });
         // 打つ
-        const pow = SPIKE + eff(M, side, hp, 'atk') + (eff(M, side, setter, 'set') - 65) * .25 + (has(setter, 'brain') ? [0, -3, 3, 5] : [0, -11, -2, 4])[g] + { L: 0, Q: 5, R: 0, B: -3 }[lane] + (lane === 'Q' && has(hp, 'quick') ? 7 : lane === 'B' && has(hp, 'back') ? 9 : 0);
+        const pow = SPIKE + eff(M, side, hp, 'atk') + LIFT + (eff(M, side, setter, 'set') - SETTER) * TOSS + (has(setter, 'brain') ? [0, -8, -.5, 4.3] : [0, -11, -2, 4])[g] + { L: 0, Q: 5, R: 0, B: -3 }[lane] + (lane === 'Q' && has(hp, 'quick') ? 7 : lane === 'B' && has(hp, 'back') ? 9 : 0);
         const bv = bl.length ? bl.reduce((a, b) => a + eff(M, o, P(o, b), 'blk') + (laneG && has(P(o, b), 'read') ? 9 : 0), 0) / bl.length + (bl.length - 1) * 7 : 40;
         const backs = [oq.l, oq.b, front(M.t[o], 0) ? 3 : 0], dv = backs.reduce((a, b) => a + eff(M, o, P(o, b), 'rec'), 0) / 3;
         const pBlk = bl.length ? clamp(.075 + (bv - pow) / 260 + (laneG ? .04 : 0), .015, .3) : 0, pErr = clamp(.075 + (g === 1 ? .035 : 0) + hp.f * .04 - (hp.atk - M.ok.atk - 65) / 600, .03, .2);
