@@ -17,6 +17,11 @@ const el = () => ({ innerHTML: '', textContent: '', dataset: {}, style: { setPro
       // 選手のページ: ステータスは基本の値と特性の分に分かれ、足すと元の能力になる
       for (const p of ps) { const m = await open('p/' + p.id), S = [...m.matchAll(/<span class="num">(-?\d+)<\/span><span class="num add">(?:\+(\d+))?<\/span>/g)]; A.deepEqual(S.map(x => +x[1] + +(x[2] || 0)), p.sk.map(Math.round), p.name); A.equal(S.reduce((a, x) => a + +(x[2] || 0), 0), (p.bg || []).reduce((a, x) => a + x[1], 0), p.name); }
     }
+    // 観戦: 記録から求めた勢いとタイムアウトが、試合の計算で使った値と全部の点で一致する
+    { const TIDE = require('../site/tide.js'), RP = require('../src/replay.js'), { C, VB } = require('../src/game.js'), { seed } = require('../src/random.js'), G = require('../src/day.js').create('勢い').G; seed('勢い'); let tos = 0;
+      for (let k = 0; k < 40; k++) { const M = C.newMatch(G, k % 8, (k + 3) % 8), W = []; let to = -1; while (!M.over) { if (M.setOver) VB.nextSet(M); const r0 = M.run, was = M.t.map(t => t.to), r = VB.rally(M), run = r.win ? Math.min(-1, r0 - 1) : Math.max(1, r0 + 1); W.push({ run, to }); to = M.t.findIndex((t, i) => t.to < was[i]); if (to >= 0) tos++; else A.equal(M.run, run); }
+        const x = JSON.parse(require('zlib').gunzipSync(RP.take(M, { d: '2027-01-01', a: k % 8, b: (k + 3) % 8, boss: ['', ''] }))); A.deepEqual(TIDE(x.r, x.t), W); }
+      A.ok(tos > 20, 'タイムアウトのある試合で確かめる'); }
     console.log('全部のページを作れました');
   } finally { fs.rmSync(dir, { recursive: true }); }
 })().catch(e => { console.error(e); process.exit(1); });
