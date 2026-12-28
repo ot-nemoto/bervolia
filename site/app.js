@@ -121,10 +121,6 @@ async function player(id) {
 
 /* ---------- リーグ ---------- */
 const canWatch = d => (I.rp || []).includes(d.d), watchBtn = (d, i) => canWatch(d) ? `<a class="btn" href="watch.html#${d.d}-${i}">観戦する</a>` : '', watched = id => store.get('watched', []).includes(id);
-// 結果を隠す設定。隠すのは、まだ「結果を見る」を押していない最新の日だけ
-const sealed = () => store.get('hide', false) && store.get('open', '') !== I.last && canWatch({ d: I.last });
-async function sealedPage() { const d = await latest(); return `${dayHead(d)}<section><h2>今日の4試合</h2><p>結果を隠しています。観戦し終えた試合は、結果が出ます。</p><ul class="rows" style="margin-top:12px">${d.games.map((g, i) => watched(`${d.d}-${i}`) ? gameRow(g, i, d) : `<li><div class="game"><span>${tm(g.a)}</span><span class="soft">対</span><span>${tm(g.b)}</span></div><div class="watch">${watchBtn(d, i)}</div></li>`).join('')}</ul><button data-open="1" style="margin-top:18px">すべての結果を見る</button></section>${hideBox()}`; }
-const hideBox = () => `<section><label class="check"><input type="checkbox" data-hide="1" ${store.get('hide', false) ? 'checked' : ''}><span>新しい日の結果を、見るまで隠す<small>朝の更新のあと、スコアや順位を伏せて、先に観戦できます。</small></span></label></section>`;
 const tops = (g, i) => `<div><h3>${esc(T(i ? g.b : g.a).short)}</h3><ul>${g.st[i].slice(0, 3).map(x => `<li>${nm(x[0]) || '退団した選手'}　<span class="soft">${[x[1] && `${x[1]}得点`, x[3] && `ブロック${x[3]}`, x[5] && `好守${x[5]}`, x[6] > 5 && `アシスト${x[6]}`].filter(Boolean).join('、')}</span></li>`).join('')}</ul></div>`, watchRow = (d, i) => canWatch(d) ? `<div class="watch">${watchBtn(d, i)}${watched(`${d.d}-${i}`) ? '<span class="soft">観戦済み</span>' : ''}</div>` : '', setText = (g, m) => g.sets.map(x => (m ? [x[1], x[0]] : x).join('–')).join('、');
 const gameRow = (g, gi, d) => { const w = g.won[0] > g.won[1]; return `<li><div class="game"><span class="${w ? 'won' : ''}">${tm(g.a)}</span><span class="num">${g.won.join('–')}</span><span class="${w ? '' : 'won'}">${tm(g.b)}</span></div><p class="soft" style="text-align:center">${setText(g)}</p>${watchRow(d, gi)}<details><summary>活躍した選手</summary><div class="two">${tops(g, 0)}${tops(g, 1)}</div></details></li>`; };
 // 一番の試合の記事と、ほかの試合。d.paper(src/paper.js)のない日は、結果だけを出す
@@ -152,7 +148,7 @@ async function league() {
   <div><section><h2>明日の対戦</h2>${LG.next.length ? `<ul class="rows">${LG.next.map(([a, b]) => `<li><div class="game"><span>${tm(a)}</span><span class="soft">対</span><span>${tm(b)}</span></div>${rev ? '' : `<p class="soft" style="text-align:center">${T(a).rank}位（${T(a).w}勝${T(a).l}敗）と${T(b).rank}位（${T(b).w}勝${T(b).l}敗）</p>`}</li>`).join('')}</ul>` : '<p>明日は、シリーズの総括の日です。試合はありません。</p>'}</section>
   <section><h2>個人ランキング${rev ? `<small>第${d.s}シリーズの最終</small>` : ''}</h2>${R.length ? `<div class="ranks">${R.map(([n, L]) => `<div><h3>${n}</h3><ol>${L.map((x, i) => `<li class="${i ? '' : 'first'}"><span class="num">${i + 1}</span><span>${i ? '' : face(ALL.get(x[0]))}${nm(x[0]) || esc(x[1])}　<span class="soft">${esc(T(x[2]).short)}</span></span><span class="num">${x[3]}</span></li>`).join('')}</ol></div>`).join('')}</div>` : '<p>個人成績は、次の試合から集計が始まります。</p>'}${rev ? '' : `<p class="soft">${since()}</p>`}<button data-stats="1" style="margin-top:10px">全選手を見る</button></section>
   ${topics(d)}
-  <section><h2>これまでの優勝</h2>${I.leagues.some(l => l.champ) ? `<table><thead><tr><th class="l">チーム</th><th>優勝</th></tr></thead><tbody>${LG.teams.map(t => [t, cups(t.name)]).filter(x => x[1]).sort((a, b) => b[1] - a[1]).map(([t, n]) => `<tr><td class="l wrap">${chip(t.id)}${esc(t.name)}</td><td class="num">${n}回</td></tr>`).join('')}</tbody></table><ul class="rows" style="margin-top:14px">${I.leagues.filter(l => l.champ).slice(-12).reverse().map(l => `<li><p>第${l.s}シリーズ　<b>${esc(l.champ)}</b></p></li>`).join('')}</ul>` : '<p>最初のシリーズが終わると、優勝チームがここに並びます。</p>'}</section>${hideBox()}</div></div>`;
+  <section><h2>これまでの優勝</h2>${I.leagues.some(l => l.champ) ? `<table><thead><tr><th class="l">チーム</th><th>優勝</th></tr></thead><tbody>${LG.teams.map(t => [t, cups(t.name)]).filter(x => x[1]).sort((a, b) => b[1] - a[1]).map(([t, n]) => `<tr><td class="l wrap">${chip(t.id)}${esc(t.name)}</td><td class="num">${n}回</td></tr>`).join('')}</tbody></table><ul class="rows" style="margin-top:14px">${I.leagues.filter(l => l.champ).slice(-12).reverse().map(l => `<li><p>第${l.s}シリーズ　<b>${esc(l.champ)}</b></p></li>`).join('')}</ul>` : '<p>最初のシリーズが終わると、優勝チームがここに並びます。</p>'}</section></div></div>`;
 }
 
 /* ---------- 切り替え ---------- */
@@ -160,9 +156,9 @@ const TAB = [['', 'リーグ'], ['teams', 'チーム'], ['players', '選手'], [
 async function show(keep) {
   const was = location.hash, [k, a] = here().split('/'), tab = { d: '', g: '', p: 'players', t: 'teams', s: 'teams' }[k] ?? (k || ''); tip.hidden = true;
   $('#nav').innerHTML = TAB.map(([id, n]) => `<button data-go="${id}" ${id === tab ? 'aria-current="page"' : ''}>${n}</button>`).join('');
-  let h; try { h = sealed() && k !== 'guide' ? await sealedPage() : await ({ s: () => teamDay(a), teams, t: () => teamPage(a), players, team: players, p: () => player(a), guide: () => GUIDE.page({ FN, LG, I, face, nm, esc, ALL }) }[k] || (() => league()))(); } catch (e) { h = '<p>この記録は見つかりませんでした。上の「リーグ」から、最新のページに戻れます。</p>'; }
+  let h; try { h = await ({ s: () => teamDay(a), teams, t: () => teamPage(a), players, team: players, p: () => player(a), guide: () => GUIDE.page({ FN, LG, I, face, nm, esc, ALL }) }[k] || (() => league()))(); } catch (e) { h = '<p>この記録は見つかりませんでした。上の「リーグ」から、最新のページに戻れます。</p>'; }
   if (was !== location.hash) return; // 読み込みの間に、ほかのページへ移っていた
-  const near = k === 'p' && !sealed() && around(a); $('#step').hidden = !near; $('#step').innerHTML = near ? stepBar(near) : ''; document.documentElement.style.setProperty('--nav', $('#nav').offsetHeight + 'px');
+  const near = k === 'p' && around(a); $('#step').hidden = !near; $('#step').innerHTML = near ? stepBar(near) : ''; document.documentElement.style.setProperty('--nav', $('#nav').offsetHeight + 'px');
   $('#main').innerHTML = h; if (!keep) scrollTo(0, 0);
 }
 document.addEventListener('click', e => {
@@ -170,9 +166,8 @@ document.addEventListener('click', e => {
   if (s.art) return openArt(ALL.get(s.art)); if (s.boss) return openBoss(T(+s.boss)); if (s.close) return big.close(); if (s.jump) return $('#' + s.jump).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
   if (s.step) step(s.step); else if (s.go !== undefined) { if (location.hash.slice(1) === s.go) show(); else { const list = /^p\//.test(s.go) && here() === 'players' && !!b.closest('.list'); location.hash = s.go; if (list) window.history.replaceState({ list }, ''); } }
   else if (s.view || s.sort || s.stats) { if (s.view) view.m = s.view; if (s.sort) view.k = s.sort; if (s.stats) Object.assign(view, { m: 'st', k: 'pt', team: '', role: '' }); store.set('view', view); if (s.stats) { location.hash = 'players'; return; } show(true).then(() => { const q = s.sort ? $(`[data-sort="${s.sort}"]`) : $(`[data-view="${s.view}"]`); if (q) q.focus(); }); }
-  else if (s.open) { store.set('open', I.last); show(); }
 });
-document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.hide) { store.set('hide', e.target.checked); if (e.target.checked) store.set('open', I.last); show(true).then(() => $('[data-hide]').focus()); return; } const k = e.target.dataset && e.target.dataset.sel; if (!k) return; view[k] = e.target.value; store.set('view', view); show(true).then(() => $(`[data-sel="${k}"]`).focus()); });
+document.addEventListener('change', e => { const k = e.target.dataset && e.target.dataset.sel; if (!k) return; view[k] = e.target.value; store.set('view', view); show(true).then(() => $(`[data-sel="${k}"]`).focus()); });
 big.addEventListener('click', e => { if (e.target === big) big.close(); }); // 絵の外を押したとき
 addEventListener('keydown', e => { const d = { ArrowLeft: 'prev', ArrowRight: 'next' }[e.key]; if (d && !$('#step').hidden && !big.open && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.target.closest('input,select,textarea,.scroll')) { e.preventDefault(); step(d); } });
 addEventListener('hashchange', () => { big.close(); show(); });
