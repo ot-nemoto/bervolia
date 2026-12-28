@@ -4,12 +4,12 @@ const { C } = require('./game.js');
 // 型: 名前, 説明, 振れ幅, 周期(日)の候補。さざ波は4とおりに散らす。並び順で選手の型が決まるので、順番は変えない。変えたら手引き(site/guide.js の TYPE)も直す
 const TYPE = [['白波', 'ほどよく上がり下がりする', 8, [21, 22, 23, 25, 26, 27]], ['小波', 'ゆっくり、小さく上がり下がりする', 5, [25, 26, 27, 28, 29, 30, 31]], ['荒波', '良い日と悪い日の差が、とても大きい', 12, [21, 22, 23, 25, 26, 27]], ['さざ波', '数日ごとに、ほんの少し上がり下がりする', 3, [6, 7, 9, 10]], ['うねり', '好調も不調も、長く続く', 10, [45, 46, 47, 49, 50, 51, 52, 53, 54, 55]]];
 const NAME = ['絶好調', '好調', '普通', '不調', '絶不調'], GREAT = 7, GOOD = 3, level = v => v >= GREAT ? 0 : v >= GOOD ? 1 : v > -GOOD ? 2 : v > -GREAT ? 3 : 4;
-const LEAN = .5; // 監督が先発を選ぶとき、調子をどれだけ重く見るか。セッターは、打つ選手との息を優先して見ない
+const LEAN = .5; // 監督が先発を選ぶとき、調子をどれだけ重く見るか
 const dice = s => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.codePointAt(0), 16777619); h = Math.imul(h ^ h >>> 16, 2246822507); h = Math.imul(h ^ h >>> 13, 3266489909); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
 const memo = new Map(), of = (seed, pid) => { const id = `${seed}:${pid}`; if (!memo.has(id)) { const [n, d, amp, D] = TYPE[Math.floor(dice(id + ':型') * TYPE.length)]; memo.set(id, { n, d, amp, days: D[Math.floor(dice(id + ':周期') * D.length)], at: dice(id + ':始まり') }); } return memo.get(id); };
 const turn = (t, date) => Date.parse(date + 'T00:00:00Z') / 864e5 / t.days + t.at, wave = (seed, pid, date) => { const t = of(seed, pid); return t.amp * Math.sin(2 * Math.PI * turn(t, date)); };
 let seed = '', date = ''; // いま計算している日
-C.cond = p => date && p.pid ? wave(seed, p.pid, date) : 0; C.lean = p => p.role === 'S' ? 0 : LEAN * C.cond(p);
+C.cond = p => date && p.pid ? wave(seed, p.pid, date) : 0; C.lean = p => LEAN * C.cond(p);
 const start = (W, d) => { seed = W.seed; date = d; };
 // 画面に出す値
 const now = p => Math.round(C.cond(p) * 10) / 10;

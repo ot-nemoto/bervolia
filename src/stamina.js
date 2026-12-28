@@ -9,7 +9,7 @@ const set = (p, v) => { v = r3(clamp(v)); if (v < 1) p.hp = v; else delete p.hp;
 const cost = p => USE * (1 - C.cond(p) * WAVE), heal = p => REST + C.cond(p) * WAVE;
 C.worn = p => p.pid ? DROP * (1 - left(p)) : 0; // 疲れで下がる能力の数。試合の能力から引き、監督が先発を選ぶときにも引く
 
-// 選手ごとに、コートに立った点の数を数える。後ろで交代するミドルとリベロは、どちらも出ている間ずっと数える
+// 選手ごとに、コートに立った点の数を数える。後衛で入れ替わるミドルとリベロは、どちらも出ている間ずっと数える
 const ON = new WeakMap(), rally = VB.rally;
 VB.rally = M => { const r = rally(M); if (!ON.has(M)) ON.set(M, [{}, {}]); M.t.forEach((t, i) => { for (const k of [...t.slots, 6]) ON.get(M)[i][k] = (ON.get(M)[i][k] || 0) + 1; }); return r; };
 // 1日の初め(先発を決めたとき)の体力を控えておく。W.hp.v: 番号 → [試合の前, 試合で減った分](%)
