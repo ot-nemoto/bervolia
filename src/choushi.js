@@ -1,5 +1,5 @@
 // 調子の波(バイオリズム)。全選手が、型・周期・始まりの位置の違う波を持つ。どれも番号(pid)から決まるので、保存しなくても変わらない
-// 波の値は、その日の試合の間だけ、能力に足す(engine/club.js の raw)。記録する能力は変えない
+// 波の値は、その日の試合の間だけ、能力に足す(engine/club.js の side)。記録する能力は変えない
 const { C } = require('./game.js');
 // 型: 名前, 説明, 振れ幅, 周期(日)の候補。小刻みは4とおりに散らす
 const TYPE = [['標準', 'ほどよく上がり下がりする', 8, [21, 22, 23, 25, 26, 27]], ['安定', '上がり下がりが小さい', 5, [25, 26, 27, 28, 29, 30, 31]], ['大波', '良い日と悪い日の差がとても大きい', 12, [21, 22, 23, 25, 26, 27]], ['小刻み', '数日で上がり下がりする', 6, [6, 7, 9, 10]], ['長い波', '好調も不調も長く続く', 10, [45, 46, 47, 49, 50, 51, 52, 53, 54, 55]]];
@@ -11,8 +11,8 @@ const wave = (seed, pid, date) => { const t = of(seed, pid); return t.amp * Math
 let seed = '', date = ''; // いま計算している日
 C.cond = p => date && p.pid ? wave(seed, p.pid, date) : 0; C.lean = p => p.role === 'S' ? 0 : LEAN * C.cond(p);
 const start = (W, d) => { seed = W.seed; date = d; };
-// 画面に出す値。出来事で動く調子(p.mo。汐見だけ)も足す
-const now = p => Math.round((C.cond(p) + (p.mo || 0) * 1.2) * 10) / 10;
+// 画面に出す値
+const now = p => Math.round(C.cond(p) * 10) / 10;
 const note = (W, people) => W.cd = { d: date, v: Object.fromEntries(people.map(p => [p.pid, now(p)])) };
 // 表示用: [値, 型, 型の説明, 周期]。まだ調子を付けた日がないときは null
 const show = (W, p) => W.cd ? [W.cd.v[p.pid] ?? Math.round(wave(W.seed, p.pid, W.cd.d) * 10) / 10, ...(t => [t.n, t.d, t.days])(of(W.seed, p.pid))] : null;

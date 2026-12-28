@@ -25,7 +25,7 @@ const LIMIT = 2, RATE = [.35, .13]; // 1チームの人数の上限 / 新しい�
 
 // 「アナ・シルバ」は「シルバ」、「朝倉 日向」は「朝倉」、「朝倉 日向」の名前は「日向」
 const family = n => n.includes('・') ? n.split('・').pop() : n.split(' ')[0], given = n => n.includes('・') ? n.split('・')[0] : n.split(' ')[1];
-const rosters = G => [G.squad, ...(G.teams || []).map(T => T.p)], around = G => [...rosters(G).flat(), ...G.cand, ...(G.fa || [])];
+const rosters = G => G.teams.map(T => T.p), around = G => rosters(G).flat();
 // L から、使われていないもの(なければどれか)を選ぶ
 const fresh = (L, used, choose) => { const free = L.filter(x => !used.has(x)); return choose(free.length ? free : L); };
 const home = (F, M, choose) => `${fresh(SEI, F, choose)} ${fresh(MEI, M, choose)}`;
@@ -33,8 +33,8 @@ function abroad(F, M, seen, choose) { // 国もなるべく散らす
   const n = x => seen.filter(y => y === x.nat).length, min = Math.min(...ABROAD.map(n)), c = choose(ABROAD.filter(x => n(x) === min)); return { name: `${fresh(c.a, M, choose)}・${fresh(c.b, F, choose)}`, nat: c.nat };
 }
 const sets = L => [new Set(L.map(p => family(p.name))), new Set(L.map(p => given(p.name)))];
-// team: 入るチームの番号(0=汐見)。決まっていない選手は、汐見の候補として数える
-C.naming = (G, team = 0, past = []) => {
+// team: 入るチームの番号
+C.naming = (G, team, past = []) => {
   const L = around(G), [F, M] = sets(L), P = rosters(G)[team] || [], n = P.filter(p => p.nat).length; let x;
   for (let i = 0; i < 50; i++) { x = R() < (RATE[n] || 0) ? abroad(F, M, L.map(p => p.nat), pick) : { name: home(F, M, pick) }; if (!past.includes(x.name)) return x; }
   return x;
@@ -50,14 +50,14 @@ function mix(G, seed, said = '', gone = '') {
   let h = 2166136261; for (const c of `${seed}:名前`) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; // 試合の乱数は使わない
   const choose = L => { h = (Math.imul(h ^ h >>> 15, 2246822519) + 0x6D2B79F5) >>> 0; return L[((h ^ h >>> 13) >>> 0) % 65521 % L.length]; };
   const all = around(G), out = [], [F, M] = sets(all), names = all.map(p => p.name), bare = p => new RegExp(family(p.name) + '(?! )').test(said); // 氏名は「名字 名前」なので、後ろが空白でなければ名字だけの呼び名
-  const safe = p => !p.sp && !names.some(n => n !== p.name && n.includes(p.name)), turn = (p, x) => { out.push([p.name, x.name]); F.add(family(x.name)); M.add(given(x.name)); p.name = x.name; if (x.nat) p.nat = x.nat; };
+  const safe = p => !names.some(n => n !== p.name && n.includes(p.name)), turn = (p, x) => { out.push([p.name, x.name]); F.add(family(x.name)); M.add(given(x.name)); p.name = x.name; if (x.nat) p.nat = x.nat; };
   const twin = (P, p, f) => P.some(q => q !== p && f(q.name) === f(p.name));
-  rosters(G).forEach((P, i) => {
-    if (P.some(p => p.nat)) return; const on = p => i ? P.indexOf(p) < 7 : (G.line || []).includes(p.n), L = P.filter(safe);
-    const v = p => (bare(p) ? 0 : 16) + (!i && G.cap === p.n ? 0 : 8) + (on(p) ? 4 : 0) + (twin(P, p, family) ? 2 : 0) + (twin(all, p, given) ? 2 : 0) + (C.hitter(p) ? 1 : 0);
+  rosters(G).forEach(P => {
+    if (P.some(p => p.nat)) return; const on = p => P.indexOf(p) < 7, L = P.filter(safe);
+    const v = p => (bare(p) ? 0 : 16) + (on(p) ? 4 : 0) + (twin(P, p, family) ? 2 : 0) + (twin(all, p, given) ? 2 : 0) + (C.hitter(p) ? 1 : 0);
     const p = L.sort((a, b) => v(b) - v(a))[0]; if (p) turn(p, abroad(F, M, all.map(q => q.nat), choose));
   });
-  // 注目の新人(p.sp)は、去ったあとに元の名前でまた現れることがあるので変えない。先に数えて、重なる相手のほうを変える
+  // 変えられない選手を先に数えて、重なる相手のほうを変える
   const keep = p => p.nat || !safe(p), seen = new Set(all.filter(keep).map(p => given(p.name))); for (const p of all.filter(p => !keep(p))) { const g = given(p.name); if (!seen.has(g)) { seen.add(g); continue; } const f = family(p.name); turn(p, { name: `${f} ${fresh(MEI.filter(x => !gone.includes(`${f} ${x}`)), M, choose)}` }); seen.add(given(p.name)); }
   return out;
 }
