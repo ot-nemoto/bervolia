@@ -1,7 +1,7 @@
-// 選手の顔ぶれ。8チーム×12人の96人だけで続け、新しい選手は入れない。チームも移らない
+// 選手の顔ぶれ。8チーム×14人の112人だけで続け、新しい選手は入れない。チームも移らない
 // ここでは、新しい選手が入っていたころのデータ(開発・本番)を1回だけ直す。名前を絵(site/art.js)と同じ名前にそろえ、入った選手を外して、去った選手を元のチームに戻す
 const fs = require('fs'), path = require('path'), { VB, C } = require('./game.js'), NM = require('./names.js');
-// 番号/名前/チーム/役割/身長/能力(C.SK の順)/個性/特性/出身国。2026-12-28 の姿で、去った選手を戻すときに使う
+// 番号/名前/チーム/役割/身長/能力(C.SK の順)/個性/特性/出身国/背番号。2026-12-28 の姿で、去った選手を戻すときと、足りない選手を加えるときに使う。p201 からの16人は、あとから加わったサブ外の選手
 const BASE = new Map(`
   p001/早瀬 美桜/0/S/172/57,62,60,55,73,56/brain/-/- | p002/ヨハンナ・ホフマン/0/OH/180/78,48,62,54,58,65/clutch/-/ドイツ | p003/黒田 咲良/0/MB/184/71,71,44,55,41,80/read/-/-
   p004/南 楓/0/OP/181/74,51,65,60,45,67/back/-/- | p005/三島 結衣/0/OH/175/65,73,50,53,47,73/mood/-/- | p006/藤代 凛/0/MB/183/70,77,52,56,55,57/quick/-/-
@@ -34,26 +34,38 @@ const BASE = new Map(`
   p085/長峰 柚葉/7/S/168/58,50,67,60,90,40/brain/-/- | p086/須磨 律/7/OH/177/77,64,59,70,35,60/dig/-/- | p087/舞子 芹奈/7/MB/183/77,88,57,46,47,49/-/-/-
   p088/明石 夏芽/7/OP/180/77,57,81,61,45,42/-/-/- | p089/塩屋 杏/7/OH/179/68,61,57,68,49,59/iron/-/- | p090/マルティナ・モレッティ/7/MB/192/78,68,61,41,48,68/slow/-/イタリア
   p091/高砂 乃愛/7/L/162/50,45,73,70,58,65/-/-/- | p092/灘 泉/7/S/173/59,64,53,58,70,58/brain/-/- | p093/相沢 雫/7/OH/179/78,71,66,60,33,52/iron/-/-
-  p094/垂水 由紀/7/MB/182/50,74,72,41,44,80/-/-/- | p095/矢野 友香/7/OP/182/76,64,63,59,45,54/slow/-/- | p096/椎名 千里/7/L/157/40,58,74,71,67,50/clutch/-/-`.trim().split(/\s*[|\n]\s*/).map(s => { const [pid, name, club, role, h, sk, tr, bg, nat] = s.split('/'), L = x => x === '-' ? [] : x.split(','); return [pid, { pid, name, club: +club, role, h: +h, ...Object.fromEntries(sk.split(',').map((v, i) => [C.SK[i], +v])), tr: L(tr), bg: L(bg).map(x => x.split(':')).map(([k, n]) => [k, +n]), nat: nat === '-' ? '' : nat }]; }));
+  p094/垂水 由紀/7/MB/182/50,74,72,41,44,80/-/-/- | p095/矢野 友香/7/OP/182/76,64,63,59,45,54/slow/-/- | p096/椎名 千里/7/L/157/40,58,74,71,67,50/clutch/-/-
+  p201/月岡 円/0/OH/169/55,73,54,65,43,70/read/-/-/19 | p202/アワ・ディオプ/0/MB/190/50,75,59,48,55,73/iron/-/セネガル/18 | p203/榊 透子/1/OH/169/70,49,42,67,48,84/moody/-/-/18
+  p204/リンネア・ベルイ/1/MB/191/71,60,71,34,57,67/nerv/-/スウェーデン/16 | p205/雪代 紫乃/2/OH/171/70,55,49,70,61,55/mood/-/-/18 | p206/イネス・ロサノ/2/MB/180/66,78,62,36,55,63/quick/-/メキシコ/20
+  p207/鷲尾 雅/3/OH/177/61,50,60,69,50,70/ace/-/-/19 | p208/ビアンカ・フェッリ/3/MB/181/67,71,48,50,58,66/moody/-/イタリア/20 | p209/海野 陽波/4/OH/172/75,52,73,50,44,66/back/-/-/19
+  p210/タイス・アゼベド/4/MB/187/62,66,68,50,51,63/slow/-/ブラジル/16 | p211/鳴海 凪/5/OH/175/58,64,52,49,61,76/clutch/-/-/18 | p212/ディラ・アルスラン/5/MB/189/76,71,53,45,54,61/moody/-/トルコ/20
+  p213/花岡 桜子/6/OH/176/81,73,75,39,43,49/nerv/-/-/19 | p214/ブレア・マクレイ/6/MB/184/69,79,63,42,38,69/quick/-/カナダ/13 | p215/浦野 澪/7/OH/179/81,37,52,64,49,77/read/-/-/17
+  p216/ザラ・キャンベル/7/MB/183/65,70,51,71,36,67/clutch/-/ジャマイカ/20`.trim().split(/\s*[|\n]\s*/).map(s => { const [pid, name, club, role, h, sk, tr, bg, nat, n] = s.split('/'), L = x => x === '-' ? [] : x.split(','); return [pid, { pid, name, club: +club, role, h: +h, ...Object.fromEntries(sk.split(',').map((v, i) => [C.SK[i], +v])), tr: L(tr), bg: L(bg).map(x => x.split(':')).map(([k, n]) => [k, +n]), nat: nat === '-' ? '' : nat, n: +(n || 0) }]; }));
 const REAL = 'shiomi', rosters = G => G.teams.map(T => T.p);
 
 // W: 保存した世界。out: ページのデータの場所。戻り値は直した世界
 function migrate(W, out) {
-  if (W.cast) return settle(W, out); const real = W.seed === REAL;
+  if (W.cast) return settle(grow(W), out); const real = W.seed === REAL;
   if (real) { // 入れ替わる名前(A→B と C→A)があるので、まとめて1回で置き換える
     const fix = NM.swap(rosters(W.G).flat().filter(p => BASE.has(p.pid) && BASE.get(p.pid).name !== p.name).map(p => [p.name, BASE.get(p.pid).name])); NM.pages(out, fix); W = JSON.parse(fix(JSON.stringify(W)));
     for (const p of rosters(W.G).flat()) { const b = BASE.get(p.pid); if (!b) continue; if (b.nat) p.nat = b.nat; else delete p.nat; }
     if (rosters(W.G).some(P => P.length !== 12 || P.some(p => !BASE.has(p.pid)))) restore(W, out);
   }
-  W.cast = { d: real ? W.last : '' }; return settle(W, out);
+  W.cast = { d: real ? W.last : '' }; return settle(grow(W), out);
+}
+// サブ外の選手がいなかったころ(1チーム12人)のデータに、2人ずつを1回だけ加える。並びも決め直す
+function grow(W) {
+  if (W.res) return W; W.res = 1; if (!W.cast.d) return W; const G = W.G, here = new Set(rosters(G).flat().map(p => p.pid));
+  G.teams.forEach((T, i) => { for (const b of home(i)) if (!here.has(b.pid)) { const s = T.p.length; T.p.push(null); C.put(G, i, s, join(b)).bd = 30; } C.tidy(G, i); }); return W;
 }
 // 選手の交換をやめる前に移籍した選手を、1回だけ元のチームに戻す
 function settle(W, out) { if (W.stay) return W; if (W.cast.d && rosters(W.G).some((P, i) => P.some(p => BASE.get(p.pid).club !== i))) restore(W, out, true); W.stay = 1; return W; }
+const home = i => [...BASE.values()].filter(b => b.club === i), join = ({ club, nat, ...p }) => ({ ...structuredClone(p), ...(nat ? { nat } : {}), f: 0, st: {}, age: 24, bd: 30 });
 // 全員を元のチームに戻す。今いる選手は、伸びた能力や成績をそのまま持って戻る
-// keep: 転向した役割のままで12人の並びにそろうチームは、役割を戻さない
+// keep: 転向した役割のままで14人の並びにそろうチームは、役割を戻さない
 function restore(W, out, keep) {
-  const G = W.G, at = new Map(rosters(G).flatMap((P, club) => P.map(p => [p.pid, { p, club }]))), home = i => [...BASE.values()].filter(b => b.club === i), moved = [...BASE.values()].filter(b => !at.has(b.pid) || at.get(b.pid).club !== b.club);
-  const fit = i => keep && home(i).map(b => at.get(b.pid).p.role).sort().join() === C.SLOT.slice().sort().join(), take = (b, keep) => { const x = at.get(b.pid); if (x) { if (keep) return x.p; if (x.p.role !== b.role) for (const k of ['nw', 'rs', 'tn']) delete x.p[k]; return Object.assign(x.p, { role: b.role }); } const { club, nat, ...p } = b; return { ...p, ...(nat ? { nat } : {}), n: 0, f: 0, st: {}, age: 24, bd: 30 }; };
+  const G = W.G, at = new Map(rosters(G).flatMap((P, club) => P.map(p => [p.pid, { p, club }]))), moved = [...BASE.values()].filter(b => !at.has(b.pid) || at.get(b.pid).club !== b.club);
+  const fit = i => keep && home(i).map(b => at.get(b.pid).p.role).sort().join() === C.SLOT.slice().sort().join(), take = (b, keep) => { const x = at.get(b.pid); if (x) { if (keep) return x.p; if (x.p.role !== b.role) for (const k of ['nw', 'rs', 'tn']) delete x.p[k]; return Object.assign(x.p, { role: b.role }); } return join(b); };
   const page = id => path.join(out, 'players', id + '.json');
   G.teams.forEach((T, i) => { const ok = fit(i), L = home(i).map(b => take(b, ok)); T.p = C.SLOT.map(r => L.splice(L.findIndex(p => p.role === r), 1)[0]); }); for (const b of moved) { const P = G.teams[b.club].p; C.put(G, b.club, P.findIndex(p => p.pid === b.pid), P.find(p => p.pid === b.pid)); } G.teams.forEach((_, i) => C.tidy(G, i));
   for (const b of moved) if (fs.existsSync(page(b.pid))) { const P = JSON.parse(fs.readFileSync(page(b.pid))); P.club = b.club; P.ev.push([W.last, 'join', `${VB.CLUBS[b.club].name}に戻る。`]); fs.writeFileSync(page(b.pid), JSON.stringify(P)); }
