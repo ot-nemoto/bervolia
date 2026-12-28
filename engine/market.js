@@ -41,8 +41,8 @@
   }
 
   /* ---------- 毎日 ---------- */
-  // けがは試合のたびに、14人の誰にでも同じ割合で起きる(hurt: あと何日か)。試合ができなくなる、7人を下回るけがだけは起きない
+  // けがは試合のたびに、14人の誰にでも同じ割合で起きる(hurt: あと何日か)。試合ができなくなる、7人を下回るけがだけは起きない。その日の試合を休んでいた選手にも起きない
   const HURT = .01;
-  C.daily = G => { for (const { p: P } of G.teams) { for (const p of P) if (p.hurt && --p.hurt <= 0) delete p.hurt; if (G.mi) for (const p of P) if (!p.hurt && R() < HURT && P.filter(q => !q.hurt).length > 7) p.hurt = ri(1, 3); } };
+  C.daily = G => { for (const { p: P } of G.teams) { const well = P.filter(p => !p.hurt); for (const p of P) if (p.hurt && --p.hurt <= 0) delete p.hurt; if (G.mi) for (const p of well) if (R() < HURT && P.filter(q => !q.hurt).length > 7) p.hurt = ri(1, 3); } };
   Object.assign(C, { STAY, HURT, put, tidy, score });
 })(typeof module !== 'undefined' ? require('./club.js') : CLUB, typeof module !== 'undefined' ? require('./engine.js') : VB);

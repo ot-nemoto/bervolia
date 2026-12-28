@@ -112,7 +112,7 @@ async function player(id) {
   if (!p) return `${back}<section><h2 style="font-size:28px">${esc(P.name)}</h2><p>今はリーグを離れています。</p></section>${steps}`;
   // グラフの幅。スマホは画面いっぱい、中くらいの画面は2つを横に並べ、広い画面は絵・名前と同じ段に置く（style.css の .hero と合わせる）
   const w = innerWidth, W = w < 600 ? w - 32 : (w - 56) / 2, wide = w >= 1100;
-  return `${back}<section class="hero">${poster(p)}<div><h2>${esc(p.name)}</h2><p class="soft in">${tm(p.club)}　<span class="nb">${p.h}cm</span>${p.nat ? `　<span class="nb">${esc(p.nat)}出身</span>` : ''}<br>${played()}は${p.role ? `${full(p.role)}で先発` : '控え'}</p>
+  return `${back}<section class="hero">${poster(p)}<div><h2>${esc(p.name)}</h2><p class="soft in">${tm(p.club)}　<span class="nb">${p.h}cm</span>${p.nat ? `　<span class="nb">${esc(p.nat)}出身</span>` : ''}<br>${p.hurt ? `けがで離脱中${p.role ? `（${played()}は${full(p.role)}で先発）` : ''}` : `${played()}は${p.role ? `${full(p.role)}で先発` : '控え'}`}</p>
   <ul class="trs">${p.tr.map(t => `<li><span class="tag">${esc(t)}</span>${esc(I.trait[t])}</li>`).join('')}</ul></div>${wide ? energy(p, P.log, 300, 112) + wavy(p, 330, 136) : energy(p, P.log, W, 112) + wavy(p, W, 102)}</section>
   <div class="cols eq"><div>${abilities(p)}</div><div>${p.c ? `<section><h2>通算の成績</h2><dl class="facts">${ST.map(([, n], i) => `<div><dt>${n}</dt><dd class="num">${p.c[i]}</dd></div>`).join('')}</dl></section>` : ''}${steps}</div></div>`;
 }
