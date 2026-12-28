@@ -42,8 +42,8 @@ function match(W, x) { // x: { games, flows, was, now, streak, next, w, rkn, nam
   return out;
 }
 // 日記は1チーム2人。1人はその日の出来事のあった選手、もう1人は試合に出た選手。汐見の土地の話は、ほかのチームでは使わない
-const KIND = ['join', 'hurt', 'grow', 'best'], ok = (id, L) => id ? L.filter(t => !/海|汐見/.test(t)) : L;
-// 移籍とけがは試合のあとに決まるので、日記は1日の最後に、その時点の顔ぶれで書く
+const KIND = ['hurt', 'grow', 'best'], ok = (id, L) => id ? L.filter(t => !/海|汐見/.test(t)) : L;
+// けがは試合のあとに決まるので、日記は1日の最後に、その時点の顔ぶれで書く
 function diaries(W, day) {
   const seen = new Set(), of = p => day.note[p] || [];
   for (const c of day.clubs) {

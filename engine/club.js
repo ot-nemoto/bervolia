@@ -54,7 +54,7 @@ const CLUB = ((VB) => {
   }
   function newSeason(G) { G.season++; G.mi = 0; fixture(G); G.rounds = []; G.phase = 'prep'; api.daily(G); }
   function fresh() { const G = { v: 3, season: 1, mi: 0, order: [], rounds: [], phase: 'prep', target: 25, bo: 3, teams: [] }; api.setup(G); fixture(G); return G; }
-  // cond・lean は choushi.js、worn は stamina.js、mold は roles.js、naming・room は people.js が入れる
+  // cond・lean は choushi.js、worn は stamina.js、mold は roles.js、naming は people.js が入れる
   const api = { cond: () => 0, lean: () => 0, worn: () => 0, LAPS, SK, WT, THEME, ri, clamp, pick, skill, ovr, hitter, rollTrait, total, sum, fitSum, deal, theme, side, level, newMatch, play, worth, rounds, lap, series, pairs, table, fixture, after, nextDay, newSeason, fresh }; return api;
 })(typeof module !== 'undefined' ? require('./engine.js') : VB);
 if (typeof module !== 'undefined') module.exports = CLUB;

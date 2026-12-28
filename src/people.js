@@ -39,8 +39,6 @@ C.naming = (G, team, past = []) => {
   for (let i = 0; i < 50; i++) { x = R() < (RATE[n] || 0) ? abroad(F, M, L.map(p => p.nat), pick) : { name: home(F, M, pick) }; if (!past.includes(x.name)) return x; }
   return x;
 };
-// 外国人枠。p がチーム(P は名簿)に入れるか。out: 入れ替わりに出る選手
-C.room = (P, p, out) => !p.nat || P.filter(q => q.nat && q !== out).length < LIMIT;
 
 /* ---------- 今いる選手の名前を直す ---------- */
 // 各チームに外国人選手がいなければ1人を外国人にし、下の名前が重なる選手は1人を残して変える。戻り値は [前の名前, 新しい名前] の並び

@@ -1,4 +1,4 @@
-// 選手の顔ぶれ。8チーム×12人の96人だけで続け、新しい選手は入れない。移籍は、同じ役割の選手どうしの1対1の交換だけ(engine/market.js)
+// 選手の顔ぶれ。8チーム×12人の96人だけで続け、新しい選手は入れない。チームも移らない
 // ここでは、新しい選手が入っていたころのデータ(開発・本番)を1回だけ直す。名前を絵(site/art.js)と同じ名前にそろえ、入った選手を外して、去った選手を元のチームに戻す
 const fs = require('fs'), path = require('path'), { VB, C } = require('./game.js'), NM = require('./names.js');
 // 番号/名前/チーム/役割/身長/能力(C.SK の順)/個性/特性/出身国。2026-12-28 の姿で、去った選手を戻すときに使う
@@ -39,20 +39,23 @@ const REAL = 'shiomi', rosters = G => G.teams.map(T => T.p);
 
 // W: 保存した世界。out: ページのデータの場所。戻り値は直した世界
 function migrate(W, out) {
-  if (W.cast) return W; const real = W.seed === REAL;
+  if (W.cast) return settle(W, out); const real = W.seed === REAL;
   if (real) { // 入れ替わる名前(A→B と C→A)があるので、まとめて1回で置き換える
     const fix = NM.swap(rosters(W.G).flat().filter(p => BASE.has(p.pid) && BASE.get(p.pid).name !== p.name).map(p => [p.name, BASE.get(p.pid).name])); NM.pages(out, fix); W = JSON.parse(fix(JSON.stringify(W)));
     for (const p of rosters(W.G).flat()) { const b = BASE.get(p.pid); if (!b) continue; if (b.nat) p.nat = b.nat; else delete p.nat; }
     if (rosters(W.G).some(P => P.length !== 12 || P.some(p => !BASE.has(p.pid)))) restore(W, out);
   }
-  W.cast = { d: real ? W.last : '' }; return W;
+  W.cast = { d: real ? W.last : '' }; return settle(W, out);
 }
+// 選手の交換をやめる前に移籍した選手を、1回だけ元のチームに戻す
+function settle(W, out) { if (W.stay) return W; if (W.cast.d && rosters(W.G).some((P, i) => P.some(p => BASE.get(p.pid).club !== i))) restore(W, out, true); W.stay = 1; return W; }
 // 全員を元のチームに戻す。今いる選手は、伸びた能力や成績をそのまま持って戻る
-function restore(W, out) {
+// keep: 転向した役割のままで12人の並びにそろうチームは、役割を戻さない
+function restore(W, out, keep) {
   const G = W.G, at = new Map(rosters(G).flatMap((P, club) => P.map(p => [p.pid, { p, club }]))), home = i => [...BASE.values()].filter(b => b.club === i), moved = [...BASE.values()].filter(b => !at.has(b.pid) || at.get(b.pid).club !== b.club);
-  const take = b => { const x = at.get(b.pid); if (x) { if (x.p.role !== b.role) for (const k of ['nw', 'rs', 'tn']) delete x.p[k]; return Object.assign(x.p, { role: b.role }); } const { club, nat, ...p } = b; return { ...p, ...(nat ? { nat } : {}), n: 0, f: 0, st: {}, age: 24, bd: 30 }; };
+  const fit = i => keep && home(i).map(b => at.get(b.pid).p.role).sort().join() === C.SLOT.slice().sort().join(), take = (b, keep) => { const x = at.get(b.pid); if (x) { if (keep) return x.p; if (x.p.role !== b.role) for (const k of ['nw', 'rs', 'tn']) delete x.p[k]; return Object.assign(x.p, { role: b.role }); } const { club, nat, ...p } = b; return { ...p, ...(nat ? { nat } : {}), n: 0, f: 0, st: {}, age: 24, bd: 30 }; };
   const page = id => path.join(out, 'players', id + '.json');
-  G.teams.forEach((T, i) => { const L = home(i).map(take); T.p = C.SLOT.map(r => L.splice(L.findIndex(p => p.role === r), 1)[0]); }); for (const b of moved) { const P = G.teams[b.club].p; C.put(G, b.club, P.findIndex(p => p.pid === b.pid), P.find(p => p.pid === b.pid)); } G.teams.forEach((_, i) => C.tidy(G, i));
+  G.teams.forEach((T, i) => { const ok = fit(i), L = home(i).map(b => take(b, ok)); T.p = C.SLOT.map(r => L.splice(L.findIndex(p => p.role === r), 1)[0]); }); for (const b of moved) { const P = G.teams[b.club].p; C.put(G, b.club, P.findIndex(p => p.pid === b.pid), P.find(p => p.pid === b.pid)); } G.teams.forEach((_, i) => C.tidy(G, i));
   for (const b of moved) if (fs.existsSync(page(b.pid))) { const P = JSON.parse(fs.readFileSync(page(b.pid))); P.club = b.club; P.ev.push([W.last, 'join', `${VB.CLUBS[b.club].name}に戻る。`]); fs.writeFileSync(page(b.pid), JSON.stringify(P)); }
   const dir = path.join(out, 'players'), gone = [...new Set([...at.keys(), ...Object.keys(W.st || {}), ...(fs.existsSync(dir) ? fs.readdirSync(dir).filter(f => /^p\d+\.json$/.test(f)).map(f => f.slice(0, -5)) : [])])].filter(id => !BASE.has(id)); for (const id of gone) { for (const o of [W.st, W.cd && W.cd.v, W.hp && W.hp.v, W.hurt]) if (o) delete o[id]; fs.rmSync(page(id), { force: true }); }
 }
