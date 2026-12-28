@@ -87,8 +87,10 @@ try {
     { const V = create('q'), k = { hurt: 0 }, G = V.G, all = () => G.teams.flatMap(T => T.p), tr = new Map(all().map(p => [p.pid, p.tr.join()]));
       for (let i = 0; i < 90; i++) { const out = new Set(all().filter(p => p.hurt).map(p => p.pid)), d = run(V, plus('2027-01-01', i)); for (const g of d.games) for (const r of g.st.flat()) A.ok(!out.has(r[0]), 'けが人が出場した'); for (const c of d.clubs) for (const x of c.diary) if (x.k in k) { k[x.k]++; A.ok(G.teams[c.id].p.some(p => p.pid === x.p)); } }
       A.ok(k.hurt > 20, JSON.stringify(k)); for (const p of all()) A.equal(p.tr.join(), tr.get(p.pid));
-      const n = Array(14).fill(0), N = 6000; RD.seed('hurt'); G.mi = 1; for (let i = 0; i < N; i++) { for (const p of all()) delete p.hurt; C.daily(G); for (const T of G.teams) T.p.forEach((p, s) => { if (p.hurt) { n[s]++; A.ok(p.hurt >= 1 && p.hurt <= 3); } }); } for (const [s, v] of n.entries()) A.ok(Math.abs(v / N / 8 - .01) < 5 * Math.sqrt(.01 / N / 8), `けがの割合 ${s} ${v / N / 8}`);
-      for (let i = 0; i < 300; i++) { for (const p of all()) p.hurt = 1; C.daily(G); A.ok(all().every(p => !p.hurt), '治った日に、またけがをしない'); }
+      const n = Array(14).fill(0), N = 6000; RD.seed('hurt'); G.mi = 1; const by = [0, 0, 0]; for (let i = 0; i < N; i++) { for (const p of all()) delete p.hurt; C.daily(G); for (const T of G.teams) T.p.forEach((p, s) => { if (p.hurt) { n[s]++; const k = C.AIL.findIndex(x => p.hurt >= x[1] && p.hurt <= x[2]); A.ok(k >= 0 && C.AIL[k][3].includes(p.ail[0]) && p.ail[1] === p.hurt); by[k]++; } }); } for (const [s, v] of n.entries()) A.ok(Math.abs(v / N / 8 - .01) < 5 * Math.sqrt(.01 / N / 8), `けがの割合 ${s} ${v / N / 8}`);
+      // 重さの割合は表のとおり。残りの試合を超えて休むことはなく、重さをつける前のけが(ail なし)も治る
+      { const t = by.reduce((a, b) => a + b); C.AIL.forEach(([v], k) => A.ok(Math.abs(by[k] / t - v) < 5 * Math.sqrt(v * (1 - v) / t), `けがの重さ ${by}`)); G.mi = C.rounds(G) - 2; for (let i = 0; i < 500; i++) { for (const p of all()) C.heal(p); C.daily(G); for (const p of all()) A.ok(!p.hurt || p.hurt <= 2 && p.ail[1] === p.hurt); } G.mi = 1; }
+      for (let i = 0; i < 300; i++) { for (const p of all()) p.hurt = 1; C.daily(G); A.ok(all().every(p => !p.hurt && !p.ail), '治った日に、またけがをしない'); }
       // 1チームで7人が同時にけがをしても試合ができ、元気な7人のうちの誰かがけがをすることはない
       const P = G.teams[2].p; P.forEach((p, s) => { delete p.hurt; if (s < 7) p.hurt = 99; }); for (let i = 0; i < 2000; i++) { C.daily(G); P.forEach((p, s) => s < 7 ? p.hurt = 99 : A.ok(!p.hurt)); } C.tidy(G, 2); A.ok(G.teams[2].p.slice(0, 7).every(p => !p.hurt)); C.play(C.newMatch(G, 2, 3)); }
     // どちらのコートに立っても、どのチームの番号でも、有利・不利はない。同じ選手どうしなら五分になる
@@ -101,6 +103,8 @@ try {
       A.deepEqual(row.map(r => [+r[1], r[2]]), NAME.map((n, k) => [k, n])); for (let i = -120; i <= 120; i++) A.deepEqual(row.filter(r => hit(r[3], i / 10)).map(r => +r[1]), [level(i / 10)], `${i / 10}`); }
     // ポジションごとの能力の大事さは、監督の計算と同じ
     { const { C } = require('../src/game.js'), N = ['スパイク', 'ブロック', 'サーブ', 'レシーブ', 'トス']; for (const [r, w] of Object.entries(C.WT)) { const m = h.match(new RegExp(`<dt>${FN[r]}</dt><dd>([^<]+)`)); A.ok(m, r); A.deepEqual(Object.fromEntries(m[1].split('、').map(x => x.match(/^(\D+)(\d+)%$/)).map(x => [C.SK[N.indexOf(x[1])], x[2] / 100])), w); } }
+    // けがの重さの割合・長さ・名前は、計算と同じ
+    { const { C } = require('../src/game.js'), g = h.match(/id="g13".*?<\/section>/s)[0]; for (const [v, a, b, L] of C.AIL) { A.ok(new RegExp(`<small>${a}〜${b}試合</small>.*?<span class="num">${Math.round(v * 100)}%`).test(g), `${a}〜${b}試合`); A.ok(g.includes(L.join('、')), L[0]); } A.ok(g.includes(`${C.HURT * 100}%の割合`)); }
     // 調子の型の一覧は、計算に使う型と同じ
     const K = require('../src/choushi.js').TYPE, card = [...h.matchAll(/<span class="tag">([^<]+)<\/span><span class="soft">およそ(\d+)日で1回り<\/span><\/p>.*?<p>([^<]+)<\/p>.*?±(\d+)</g)]; A.equal(card.length, K.length); for (const [n, d, amp, D] of K) { const c = card.find(c => c[1] === n); A.ok(c, n); A.deepEqual([c[3], +c[4]], [d, amp]); A.ok(+c[2] >= Math.min(...D) && +c[2] <= Math.max(...D), n); } }
   // 手引きの「1球ごとの判定」の割合は、試合の計算式(engine.js の rally)から求めた割合と同じ

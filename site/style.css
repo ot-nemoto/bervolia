@@ -95,3 +95,6 @@ select{font:inherit;font-weight:700;color:inherit;background:var(--bg);border:2p
 .head .sub{font-weight:900;color:var(--soft);margin:-8px 0 14px}.score .num small{text-align:center;font-size:14px;line-height:1.4;margin-top:4px}.head .watch{margin:0 0 14px}h2 small{margin-left:8px;font-size:14px;font-weight:500;color:var(--soft)}
 .talk{display:grid;gap:10px;margin:14px 0}.talk>div{display:flex;gap:10px;align-items:center;background:var(--field);border-radius:10px;padding:12px 14px}.talk p{font-weight:700;font-size:15px}.talk small{display:block;font-weight:500;font-size:13px;color:var(--soft)}.gh{font-size:18px;margin:8px 0 4px}
 .topics h3{margin:18px 0 8px}.topics h2+h3{margin-top:0}
+/* けが: 名前の横のばんそうこうと、復帰までのゲージ */
+.aid{width:1.25em;height:1.25em;margin-left:6px;vertical-align:-.28em}.aid rect{fill:#f3b48a;stroke:#8a3a12;stroke-width:1.6}.aid .pad{fill:#fff3e6;stroke:#8a3a12;stroke-width:1.2}.aid .dt{stroke:#8a3a12;stroke-width:1.8;stroke-linecap:round}
+.hx{display:block;font-size:14px;line-height:1.5}.hx b{color:var(--or)}.hz{display:flex;gap:3px;max-width:210px;margin:3px 0 5px}.hz u{flex:1;max-width:22px;height:9px;border-radius:2px;box-shadow:inset 0 0 0 1.5px var(--or)}.hz .d{background:var(--or)}
