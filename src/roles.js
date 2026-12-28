@@ -1,28 +1,25 @@
-// 役割(ポジション)。
-// 選手は役割を持たずに生まれ、監督が能力・身長・好みを見て決める。p.role は「今まかされている役割」
-// p.nw: 新しい役割に慣れるまでの残り試合数(総合が1試合分につき .4 下がる) / p.rs: 経験した役割 / p.tn: 最後に転向した周(C.lap) / p.raw: まだどのチームにも使われていない選手
+// 役割(ポジション)。監督が、能力・身長・好みを見て決める。p.role は「今まかされている役割」
+// p.nw: 新しい役割に慣れるまでの残り試合数(総合が1試合分につき .4 下がる) / p.rs: 経験した役割 / p.tn: 最後に転向した周(C.lap)
 const { C, VB } = require('./game.js'), { next: R, pick } = require('./random.js');
 const RO = ['S', 'OH', 'MB', 'OP', 'L'], SN = { atk: 'スパイク', blk: 'ブロック', srv: 'サーブ', rec: 'レシーブ', set: 'トス' };
-// 転向に踏み切る条件。NEED: どれだけよくなれば替えるか(新監督 / 汐見 / 相手) / LOSS: 好みのために、チームの力をどこまで落としてよいか
-const NEED = [.5, 1, 1.5], LOSS = 2.5;
-const NEW = 8, BACK = 3, MIN = { S: 2, OH: 4, MB: 3, OP: 2, L: 1 }, clamp = C.clamp, avg = L => L.reduce((a, b) => a + b, 0) / L.length, USE = C.SK.filter(k => k !== 'sta'), mean = p => avg(USE.map(k => p[k])); // USE: 役割の向き不向きに関わる能力
+// 転向に踏み切る条件。NEED: どれだけよくなれば替えるか / LOSS: 好みのために、チームの力をどこまで落としてよいか
+const NEED = 1.5, LOSS = 2.5;
+const NEW = 8, BACK = 3, clamp = C.clamp, avg = L => L.reduce((a, b) => a + b, 0) / L.length, USE = C.SK.filter(k => k !== 'sta'), mean = p => avg(USE.map(k => p[k])); // USE: 役割の向き不向きに関わる能力
 // 役割 r で使ったときの総合(慣れは含めない)。like: 監督が重視する能力と強さ
 const at = (p, r) => { const q = { ...p, role: r, nw: 0 }; return C.ovr(q); };
 const worth = (p, r, like = {}) => at(p, r) + Object.entries(C.WT[r]).reduce((a, [k, w]) => a + (like[k] || 0) * (p[k] - mean(p)) * w, 0);
 
 /* ---------- 新しい選手 ---------- */
-// 能力の配分も身長もランダム。r を探しているクラブは、何人か見た中から r に一番向く選手を連れてくる
-function mold(G, p, kind, r) {
-  const one = () => { const q = { role: r, h: clamp(Math.round(176 + (R() + R() + R() - 1.5) * 17), 156, 196) }; C.SK.forEach(k => q[k] = 60 + (R() + R() + R() - 1.5) * 34); return C.fitSum(G, q); };
+// 能力の配分も身長もランダム。何人か見た中から、r に一番向く選手を選ぶ
+function mold(p, r) {
+  const one = () => { const q = { role: r, h: clamp(Math.round(176 + (R() + R() + R() - 1.5) * 17), 156, 196) }; C.SK.forEach(k => q[k] = 60 + (R() + R() + R() - 1.5) * 34); return C.fitSum(q); };
   const v = q => at(q, r) - .3 * Math.max(0, ...RO.map(x => at(q, x) - at(q, r))); // ほかの役割のほうがずっと向く選手は避ける
-  Object.assign(p, Array.from({ length: { young: 2, univ: 4, pro: 7 }[kind] }, one).sort((a, b) => v(b) - v(a))[0], { raw: 1 });
+  Object.assign(p, Array.from({ length: 4 }, one).sort((a, b) => v(b) - v(a))[0]);
 }
 // 役割を替える
 function change(p, r, s) {
   const was = p.role, rs = new Set(p.rs || []); if (!p.nw) rs.add(was); p.role = r; p.nw = rs.has(r) ? BACK : NEW; p.rs = [...rs]; p.tn = s; return was;
 }
-// まだ使われていない選手の役割を選び直す(獲得する側の監督が決める)
-function assign(p, r) { if (p.role === r) return p; p.role = r; if (!VB.fits(r).includes(p.tr[0])) p.tr = [pick(VB.fits(r))]; return p; }
 
 /* ---------- 転向 ---------- */
 // 理由は、前の役割よりも大事になる能力から説明する。o: 入れ替わる相手。自分は得をしない側なら、相手を生かすためと答える
@@ -34,27 +31,27 @@ const why = (p, r, o) => {
 
 // チームの力: 先発の人数分までを満点、控えを少しだけ数える。控えに埋もれた選手を別の役割で生かす動きも、これで測れる
 const FIRST = { S: 1, OH: 2, MB: 2, OP: 1, L: 1 };
-// P の中で、役割を替えると一番よくなる組み合わせ(ふつうは2人の入れ替え)を選ぶ。lone: 人数に余りのある役割からは、1人だけの転向も考える
-function plan(P, like, s, need, lone) {
-  const ok = P.filter(p => !p.out && !p.hurt && !p.nw && (!p.tn || s - p.tn >= 2)), n = r => P.filter(p => p.role === r).length, val = z => new Map(P.map(p => [p, Object.fromEntries(RO.map(r => [r, worth(p, r, z)]))])), V = val(like), V0 = val({}), L = [];
+// P の中で、役割を入れ替えると一番よくなる2人を選ぶ
+function plan(P, like, s) {
+  const ok = P.filter(p => !p.hurt && !p.nw && (!p.tn || s - p.tn >= 2)), val = z => new Map(P.map(p => [p, Object.fromEntries(RO.map(r => [r, worth(p, r, z)]))])), V = val(like), V0 = val({}), L = [];
   const F = (m, V) => { const to = new Map(m), by = { S: [], OH: [], MB: [], OP: [], L: [] }; for (const p of P) { const r = to.get(p) || p.role; by[r].push(V.get(p)[r]); } return RO.reduce((a, r) => a + by[r].sort((x, y) => y - x).reduce((z, v, i) => z + v * (i < FIRST[r] ? 1 : .3), 0), 0); }, base = F([], V), base0 = F([], V0);
-  for (let i = 0; i < ok.length; i++) { const a = ok[i];
-    for (const b of ok.slice(i + 1)) if (a.role !== b.role) L.push([[a, b.role], [b, a.role]]);
-    if (lone && n(a.role) > MIN[a.role]) for (const r of RO) if (r !== a.role && n(r) <= MIN[r]) L.push([[a, r]]); }
-  const x = L.map(m => ({ m, v: F(m, V) - base })).filter(x => F(x.m, V0) > base0 - LOSS).sort((a, b) => b.v - a.v)[0]; return x && x.v >= need ? x.m : null;
+  ok.forEach((a, i) => { for (const b of ok.slice(i + 1)) if (a.role !== b.role) L.push([[a, b.role], [b, a.role]]); });
+  const x = L.map(m => ({ m, v: F(m, V) - base })).filter(x => F(x.m, V0) > base0 - LOSS).sort((a, b) => b.v - a.v)[0]; return x && x.v >= NEED ? x.m : null;
 }
-// 相手の監督の好み。これに、1周ごとに変わる課題が1つ加わる
-const BOSS = [{ rec: .8 }, { blk: .8 }, { atk: .8 }, { set: .5, srv: .5 }, { srv: .9 }, {}, {}];
-// 1周の区切りに、全チームの監督が転向を考える。own: { like, fresh(新監督か) }。戻り値は転向した選手
-function review(W, own) {
-  const G = W.G, s = C.lap(G), out = [], go = (club, m) => m.map((x, i) => why(x[0], x[1], m[1 - i] && m[1 - i][0])).forEach((t, i) => { const [p, r] = m[i], o = m[1 - i], from = change(p, r, s); out.push({ p: p.pid, name: p.name, club, from, to: r, back: p.nw === BACK, why: t, with: o ? o[0].name : '' }); });
-  for (let i = 0; i < (own.fresh ? 2 : 1); i++) { const m = plan(G.squad, own.like, s, own.fresh ? NEED[0] : NEED[1], true); if (m) go(0, m); }
-  G.squad.forEach(p => p.bm = p.bm || {}); if (out.length) C.autoLine(G);
-  G.teams.forEach((T, i) => { const like = { ...BOSS[i] }, k = pick(USE); like[k] = (like[k] || 0) + 1; const m = plan(T.p, like, s, NEED[2], false); if (!m) return; go(i + 1, m); const [a, b] = m.map(x => T.p.indexOf(x[0])); [T.p[a], T.p[b]] = [T.p[b], T.p[a]]; C.tidy(G, i); }); // 並びの前から7人が先発なので、場所も入れ替える
+// 監督の好み(並びは C.BOSS と同じ)。これに、1周ごとに変わる課題が1つ加わる
+const BOSS = [{}, { rec: .8 }, { blk: .8 }, { atk: .8 }, { set: .5, srv: .5 }, { srv: .9 }, {}, {}];
+// 1周の区切りに、全チームの監督が転向を考える。戻り値は転向した選手
+function review(W) {
+  const G = W.G, s = C.lap(G), out = [];
+  G.teams.forEach((T, club) => {
+    const like = { ...BOSS[club] }, k = pick(USE); like[k] = (like[k] || 0) + 1; const m = plan(T.p, like, s); if (!m) return; const t = m.map(([p, r], i) => why(p, r, m[1 - i][0]));
+    m.forEach(([p, r], i) => { const from = change(p, r, s); out.push({ p: p.pid, name: p.name, club, from, to: r, back: p.nw === BACK, why: t[i], with: m[1 - i][0].name }); });
+    const [a, b] = m.map(x => T.p.indexOf(x[0])); [T.p[a], T.p[b]] = [T.p[b], T.p[a]]; C.tidy(G, club); // 並びの前から7人が先発なので、場所も入れ替える
+  });
   return out;
 }
 // 試合に出ると早く慣れる
-function settle(W, tell) { const G = W.G, go = (p, on) => { if (!p.nw) return; p.nw = Math.max(0, p.nw - (on ? 1 : .5)); if (!p.nw) { delete p.nw; p.rs = [...new Set([...(p.rs || []), p.role])]; tell(p.pid, 'turn', `${p.role}の役割に慣れる。`); } }; G.squad.forEach(p => go(p, p.pl)); G.teams.forEach(T => T.p.forEach((p, i) => go(p, i < 7))); }
+function settle(W, tell) { W.G.teams.forEach(T => T.p.forEach((p, i) => { if (!p.nw) return; p.nw = Math.max(0, p.nw - (i < 7 ? 1 : .5)); if (!p.nw) { delete p.nw; p.rs = [...new Set([...(p.rs || []), p.role])]; tell(p.pid, 'turn', `${p.role}の役割に慣れる。`); } })); }
 
 C.mold = mold;
-module.exports = { RO, worth, assign, review, settle };
+module.exports = { RO, worth, review, settle };

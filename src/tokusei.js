@@ -12,14 +12,12 @@ function give(p, t) {
 }
 // その日に目覚めた選手 { p: 番号, name, club, t: 特性, off: 外れた特性(見送ったら false) }。見送りは最後で、数の大きい順
 function draw(G, tell) {
-  const out = []; [G.squad, ...G.teams.map(T => T.p)].forEach((P, club) => { for (const p of P) { if (R() >= RATE) continue; const t = roll(), off = give(p, t); out.push({ p: p.pid, name: p.name, club, t, off }); if (off !== false) tell(p.pid, 'grow', off ? `特性「${text(t)}」に目覚め、「${text(off)}」と入れ替わる。` : `特性「${text(t)}」に目覚める。`); } });
+  const out = []; G.teams.map(T => T.p).forEach((P, club) => { for (const p of P) { if (R() >= RATE) continue; const t = roll(), off = give(p, t); out.push({ p: p.pid, name: p.name, club, t, off }); if (off !== false) tell(p.pid, 'grow', off ? `特性「${text(t)}」に目覚め、「${text(off)}」と入れ替わる。` : `特性「${text(t)}」に目覚める。`); } });
   return out.sort((a, b) => (a.off === false) - (b.off === false) || b.t[1] - a.t[1]);
 }
 // 毎日少しずつ伸びていたころのデータを直す。それまでに伸びた分は、元の能力として残す
-function migrate(W, A) {
-  if (W.bg) return; W.bg = 1; const G = W.G, OLD = ['hard', 'late'], people = [G.squad, G.cand, G.fa, ...G.teams.map(T => T.p), G.hall || []].flat();
-  for (const p of people) { if (p.tr && p.tr.some(t => OLD.includes(t))) { const keep = p.tr.filter(t => !OLD.includes(t)); p.tr = keep.length ? keep : [pick(VB.fits(p.role))]; } for (const k of ['bx', 'lb', 'fo']) delete p[k]; if (p.out && p.out.k === 'camp') delete p.out; }
-  for (const T of G.teams) delete T.gd; for (const k of ['riv', 'gain']) delete G[k]; if (G.ev && !C.EV[G.ev.id]) G.ev = null;
-  if (!A.TYPE[W.coach.type]) W.coach.type = G.co = 'fire'; if (!A.POLICY[W.pol.id]) Object.assign(W.pol, { id: 'all', n: A.POLICY.all.n, d: A.POLICY.all.d });
+function migrate(W) {
+  if (W.bg) return; W.bg = 1; const G = W.G, OLD = ['hard', 'late'], people = G.teams.flatMap(T => T.p);
+  for (const p of people) { if (p.tr && p.tr.some(t => OLD.includes(t))) { const keep = p.tr.filter(t => !OLD.includes(t)); p.tr = keep.length ? keep : [pick(VB.fits(p.role))]; } for (const k of ['bx', 'lb', 'fo']) delete p[k]; }
 }
 module.exports = { RATE, MAX, TABLE, SN, roll, give, draw, migrate, text };

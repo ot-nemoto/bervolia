@@ -2,12 +2,12 @@
 const { VB } = require('./game.js'), zlib = require('zlib');
 const n2 = v => Math.round(v * 100) / 100, n1 = v => Math.round(v * 10) / 10, xyz = o => [n2(o.x), n2(o.y), n2(o.z || 0)], F = f => [0, 1].map(d => f && f[d] ? [0, 1, 2, 3, 4, 5].map(s => f[d][s] ? f[d][s].map(n1) : 0) : 0);
 const REC = new WeakMap(), rally = VB.rally;
-VB.rally = (M, tac) => {
+VB.rally = M => {
   if (M.setOver) VB.nextSet(M); if (!REC.has(M)) REC.set(M, { r: [], was: null });
   const X = REC.get(M), r0 = X.r[X.r.length - 1], n = M.sets.length + 1, v = M.srv, e = [];
   // 前の1点のあとにあった、タイムアウトと交代
   if (r0 && r0.n === n) M.t.forEach((t, i) => { if (t.to < X.was[i].to) e.push(`${t.short}がタイムアウト`); t.slots.forEach((p, s) => { const q = X.was[i].slots[s]; if (p !== q) e.push(`${t.short}の交代：${t.p[q].name}に代わって${t.p[p].name}`); }); });
-  X.was = M.t.map(t => ({ to: t.to, slots: t.slots.slice() })); const r = rally(M, tac), g = M.log[M.log.length - 1];
+  X.was = M.t.map(t => ({ to: t.to, slots: t.slots.slice() })); const r = rally(M), g = M.log[M.log.length - 1];
   X.r.push({ n, v, w: r.win, s: g.s.slice(), c: r.call, y: r.say, m: r.term, k: r.crew, ...(r.trait ? { x: VB.TRAIT[r.trait.t][0] } : {}), ...(e.length ? { e } : {}), t: r.steps.map((s, i) => ({ d: s.side, b: s.by, a: s.act, o: xyz(s.to), h: n2(s.h), u: n2(s.d), y: s.say, ...(s.term ? { m: s.term } : {}), F: F(s.F), ...(i ? {} : { f: xyz(s.from), F0: F(s.F0), mo: s.mode }), ...(s.block ? { bl: s.block.s } : {}), ...(s.lane ? { l: s.lane, g: s.g, q: s.mb } : {}) })) });
   return r;
 };
