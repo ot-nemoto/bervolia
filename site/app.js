@@ -3,7 +3,9 @@ const FN = { S: 'セッター', OH: 'アウトサイドヒッター', MB: 'ミ�
 const $ = s => document.querySelector(s), esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), md = d => `${+d.slice(5, 7)}月${+d.slice(8)}日`, sd = d => `${+d.slice(5, 7)}/${+d.slice(8)}`;
 const store = { get: (k, z) => { try { return JSON.parse(localStorage.getItem('shiomi-daily-' + k)) ?? z; } catch (e) { return z; } }, set: (k, v) => { try { localStorage.setItem('shiomi-daily-' + k, JSON.stringify(v)); } catch (e) { } } };
 // けが中の選手の印。今の状態なので、記事や過去の日には出さない。hurtBox: けがの名前と、復帰までのゲージ
-const aid = p => p.hurt ? GUIDE.aid : '', hurtBox = ({ hurt: h }) => h && h.left ? `<span class="hx">${h.name ? `<b>${esc(h.name)}</b>` : ''}${GUIDE.gauge(h.left, h.of || h.left)}</span>` : '';
+// gauge: 1マスが1試合。休んだ分を塗る
+const AID = '<svg class="aid" viewBox="0 0 24 24" role="img" aria-label="けが"><g transform="rotate(-45 12 12)"><rect x="1" y="7" width="22" height="10" rx="5"/><path class="pad" d="M8 7h8v10H8z"/><path class="dt" d="M10.6 10.4h0M13.4 10.4h0M10.6 13.6h0M13.4 13.6h0"/></g></svg>', gauge = (left, of) => `<span class="hz" role="img" aria-label="休む${of}試合のうち、${of - left}試合が終わり">${Array.from({ length: of }, (_, i) => `<u${i < of - left ? ' class="d"' : ''}></u>`).join('')}</span>`;
+const aid = p => p.hurt ? AID : '', hurtBox = ({ hurt: h }) => h && h.left ? `<span class="hx">${h.name ? `<b>${esc(h.name)}</b>` : ''}${gauge(h.left, h.of || h.left)}</span>` : '';
 const memo = {}, load = f => memo[f] = memo[f] || fetch('data/' + f, { cache: 'no-cache' }).then(r => { if (!r.ok) throw Error(r.status); return r.json(); }).catch(e => { delete memo[f]; throw e; });
 let I, LG, ALL = new Map(), view = store.get('view', { m: 'sk', k: 'h', team: '', role: '' });
 const T = i => LG.teams[i], chip = i => `<i class="chip" style="background:${T(i).col}"></i>`, tm = i => `<button class="name" data-go="t/${i}">${chip(i)}${esc(T(i).short)}</button>`;
