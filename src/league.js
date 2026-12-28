@@ -48,7 +48,7 @@ const closing = (tb, s) => ({ head: `第${s}シリーズは${tb[0].name}が優�
 function hurts(W, day) { // 新しいけが人を day.note に書く
   const now = world(W.G), tell = (pid, k, t) => { (day.note[pid] = day.note[pid] || []).push({ k, t }); };
   const hurt = W.hurt || {}, h2 = {};
-  for (const [id, x] of now) if (x.p.hurt) { h2[id] = 1; if (!hurt[id]) tell(id, 'hurt', 'けがで離脱。'); } W.hurt = h2;
+  for (const [id, x] of now) if (x.p.hurt) { h2[id] = 1; if (!hurt[id]) tell(id, 'hurt', `${x.p.ail ? x.p.ail[0] : 'けが'}で離脱。`); } W.hurt = h2;
 }
 
 /* ---------- 表示用のまとめ ---------- */
@@ -59,8 +59,9 @@ function summary(W) {
   const teams = rosters(G).map((P, i) => { const F = P.slice(0, 7), t = tb.find(t => t.id === i), K = VB.CLUBS[i]; return { id: i, name: K.name, short: K.short, col: K.site || K.col, boss: C.BOSS[i].name, rank: tb.indexOf(t) + 1, w: t.w, l: t.l, s: t.s, run: G.rounds.length ? streak(G, i) : 0,
     form: G.rounds.map(r => { const x = r.find(x => x[0] === i || x[1] === i), m = x[0] === i; return [m ? x[1] : x[0], ...(m ? [x[4], x[5]] : [x[5], x[4]])]; }), ovr: r1(F.reduce((a, p) => a + C.ovr(p, p.role), 0) / 7),
     pw: C.SK.map(k => r1(k === 'sta' ? F.reduce((a, p) => a + p.sta, 0) / 7 : C.mean(F, k))),
+    // hurt: けがの残りの試合数・名前・全部で休む試合数。重さをつける前のけがは、残りだけ
     // role: 一番新しい試合で就いたポジション(先発の7人だけ) / ovr: そのポジションでの総合力
-    players: P.map(p => ({ id: p.pid, name: p.name, nat: p.nat, ...(F.includes(p) ? { role: p.role, ovr: r1(C.ovr(p, p.role)) } : {}), h: p.h, sk: C.SK.map(k => Math.round(p[k])), tr: p.tr.map(t => VB.TRAIT[t][0]), bg: p.bg || [], cd: CD.show(W, p), hp: Math.round(SM.left(p) * 100), first: F.includes(p), hurt: !!p.hurt, st: W.st[p.pid] && W.st[p.pid].s === G.season ? W.st[p.pid].a : null, c: W.st[p.pid] ? W.st[p.pid].c : null })).sort((a, b) => at(a) - at(b) || total(b) - total(a))}; });
+    players: P.map(p => ({ id: p.pid, name: p.name, nat: p.nat, ...(F.includes(p) ? { role: p.role, ovr: r1(C.ovr(p, p.role)) } : {}), h: p.h, sk: C.SK.map(k => Math.round(p[k])), tr: p.tr.map(t => VB.TRAIT[t][0]), bg: p.bg || [], cd: CD.show(W, p), hp: Math.round(SM.left(p) * 100), first: F.includes(p), hurt: p.hurt ? { left: p.hurt, ...(p.ail ? { name: p.ail[0], of: p.ail[1] } : {}) } : false, st: W.st[p.pid] && W.st[p.pid].s === G.season ? W.st[p.pid].a : null, c: W.st[p.pid] ? W.st[p.pid].c : null })).sort((a, b) => at(a) - at(b) || total(b) - total(a))}; });
   return { v: 1, s: G.season, w: G.rounds.length, teams, next: G.phase === 'season' ? [] : C.pairs(G), from: W.stFrom.s === G.season && W.stFrom.w > 1 ? W.stFrom.w : 0 };
 }
 module.exports = { crown, streak, rosters, ensure, world, playAll, hurts, summary, closing, short };

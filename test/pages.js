@@ -17,7 +17,7 @@ const el = () => ({ innerHTML: '', textContent: '', dataset: {}, style: { setPro
       // 監督の絵は、そのチームのものが出る
       for (const t of L.teams) for (const [h, k] of [['t/', 'b'], ['s/', 'f']]) A.match(await open(h + t.id), new RegExp(`data-boss="${t.id}" aria-label="${t.boss}監督の絵を大きく見る"><img src="art/c${t.id}-${k}\\.webp`), t.name);
       // 選手のページ: ステータスは基本の値と特性の分に分かれ、足すと元の能力になる
-      for (const p of ps) { const m = await open('p/' + p.id); A.equal(/けがで離脱中/.test(m), p.hurt, p.name); const S = [...m.matchAll(/<span class="num">(-?\d+)<\/span><span class="num add">(?:\+(\d+))?<\/span>/g)]; A.deepEqual(S.map(x => +x[1] + +(x[2] || 0)), p.sk.map(Math.round), p.name); A.equal(S.reduce((a, x) => a + +(x[2] || 0), 0), (p.bg || []).reduce((a, x) => a + x[1], 0), p.name); }
+      for (const p of ps) { const m = await open('p/' + p.id); A.equal(/けがで離脱中/.test(m), !!p.hurt, p.name); A.equal(/class="aid"/.test(m), !!p.hurt, p.name); A.equal((m.match(/<u( class="d")?><\/u>/g) || []).length, p.hurt ? p.hurt.of : 0, p.name); const S = [...m.matchAll(/<span class="num">(-?\d+)<\/span><span class="num add">(?:\+(\d+))?<\/span>/g)]; A.deepEqual(S.map(x => +x[1] + +(x[2] || 0)), p.sk.map(Math.round), p.name); A.equal(S.reduce((a, x) => a + +(x[2] || 0), 0), (p.bg || []).reduce((a, x) => a + x[1], 0), p.name); }
     }
     // 観戦: 記録から求めた勢いとタイムアウトが、試合の計算で使った値と全部の点で一致する
     { const TIDE = require('../site/tide.js'), RP = require('../src/replay.js'), { C, VB } = require('../src/game.js'), { seed } = require('../src/random.js'), G = require('../src/day.js').create('勢い').G; seed('勢い'); let tos = 0;

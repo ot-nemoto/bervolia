@@ -45,14 +45,15 @@ const CLUB = ((VB) => {
   // 次の1周の順番を決める。周の変わり目で、同じ組み合わせが2日続かないようにする
   function fixture(G) { const key = x => Math.min(x[0], x[1]) + '-' + Math.max(x[0], x[1]), was = new Set((G.rounds[G.rounds.length - 1] || []).map(key)); for (let k = 0; k < 50; k++) { G.order = shuffle([1, 2, 3, 4, 5, 6, 7]); if (!pairs(G, 0).some(x => was.has(key(x)))) return; } }
 
+  const heal = p => { delete p.hurt; delete p.ail; };
   // 次の日へ。1周(7試合)が終わったら、次の順番を決める。28試合が終わったら、次は総括の日(phase: 'season')で、けがも治る
   function nextDay(G) {
-    if (G.mi === rounds(G) - 1) { G.phase = 'season'; G.teams.forEach(T => T.p.forEach(p => { delete p.hurt; })); return; }
+    if (G.mi === rounds(G) - 1) { G.phase = 'season'; G.teams.forEach(T => T.p.forEach(heal)); return; }
     if ((G.mi + 1) % G.order.length === 0) fixture(G); G.mi++; api.daily(G);
   }
   function newSeason(G) { G.season++; G.mi = 0; fixture(G); G.rounds = []; G.phase = 'prep'; api.daily(G); }
   function fresh() { const G = { v: 3, season: 1, mi: 0, order: [], rounds: [], phase: 'prep', target: 25, bo: 3, teams: [] }; api.setup(G); fixture(G); return G; }
   // cond・lean は choushi.js、worn は stamina.js、naming は people.js が入れる
-  const api = { cond: () => 0, lean: () => 0, worn: () => 0, LAPS, SK, WT, ROLE, SPOT, REL, REF, ri, clamp, pick, ovr, rollTrait, total, sum, fitSum, deal, mean, side, level, newMatch, play, worth, rounds, lap, series, pairs, table, fixture, nextDay, newSeason, fresh }; return api;
+  const api = { cond: () => 0, lean: () => 0, worn: () => 0, LAPS, SK, WT, ROLE, SPOT, REL, REF, ri, clamp, pick, ovr, rollTrait, total, sum, fitSum, deal, mean, side, level, newMatch, play, worth, rounds, lap, series, pairs, table, fixture, heal, nextDay, newSeason, fresh }; return api;
 })(typeof module !== 'undefined' ? require('./engine.js') : VB);
 if (typeof module !== 'undefined') module.exports = CLUB;
