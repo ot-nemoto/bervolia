@@ -14,6 +14,8 @@ const el = () => ({ innerHTML: '', textContent: '', dataset: {}, style: { setPro
       const L = JSON.parse(read(path.join(dir, 'site/data/league.json'))), ps = L.teams.flatMap(t => t.players);
       const open = async h => { location.hash = '#' + h; await X.show(); const m = $('#main').innerHTML; A.ok(m && !/見つかりませんでした|読み込めませんでした/.test(m), `${h || 'リーグ'} のページが作れない（幅${innerWidth}）`); A.ok(!/undefined|NaN|\[object/.test(m), `${h || 'リーグ'} のページに値の抜けがある（幅${innerWidth}）`); return m; };
       A.match(await open(''), /class="wake"/); for (const h of ['players', 'teams', 'guide', ...L.teams.flatMap((_, i) => ['t/' + i, 's/' + i])]) await open(h);
+      // 監督の絵は、そのチームのものが出る
+      for (const t of L.teams) for (const [h, k] of [['t/', 'b'], ['s/', 'f']]) A.match(await open(h + t.id), new RegExp(`data-boss="${t.id}" aria-label="${t.boss}監督の絵を大きく見る"><img src="art/c${t.id}-${k}\\.webp`), t.name);
       // 選手のページ: ステータスは基本の値と特性の分に分かれ、足すと元の能力になる
       for (const p of ps) { const m = await open('p/' + p.id); A.equal(/けがで離脱中/.test(m), p.hurt, p.name); const S = [...m.matchAll(/<span class="num">(-?\d+)<\/span><span class="num add">(?:\+(\d+))?<\/span>/g)]; A.deepEqual(S.map(x => +x[1] + +(x[2] || 0)), p.sk.map(Math.round), p.name); A.equal(S.reduce((a, x) => a + +(x[2] || 0), 0), (p.bg || []).reduce((a, x) => a + x[1], 0), p.name); }
     }
