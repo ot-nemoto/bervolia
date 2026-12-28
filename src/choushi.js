@@ -7,13 +7,13 @@ const NAME = ['絶好調', '好調', '普通', '不調', '絶不調'], GREAT = 7
 const LEAN = .5; // 監督が先発を選ぶとき、調子をどれだけ重く見るか。セッターは、打つ選手との息を優先して見ない
 const dice = s => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.codePointAt(0), 16777619); h = Math.imul(h ^ h >>> 16, 2246822507); h = Math.imul(h ^ h >>> 13, 3266489909); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
 const memo = new Map(), of = (seed, pid) => { const id = `${seed}:${pid}`; if (!memo.has(id)) { const [n, d, amp, D] = TYPE[Math.floor(dice(id + ':型') * TYPE.length)]; memo.set(id, { n, d, amp, days: D[Math.floor(dice(id + ':周期') * D.length)], at: dice(id + ':始まり') }); } return memo.get(id); };
-const wave = (seed, pid, date) => { const t = of(seed, pid); return t.amp * Math.sin(2 * Math.PI * (Date.parse(date + 'T00:00:00Z') / 864e5 / t.days + t.at)); };
+const turn = (t, date) => Date.parse(date + 'T00:00:00Z') / 864e5 / t.days + t.at, wave = (seed, pid, date) => { const t = of(seed, pid); return t.amp * Math.sin(2 * Math.PI * turn(t, date)); };
 let seed = '', date = ''; // いま計算している日
 C.cond = p => date && p.pid ? wave(seed, p.pid, date) : 0; C.lean = p => p.role === 'S' ? 0 : LEAN * C.cond(p);
 const start = (W, d) => { seed = W.seed; date = d; };
 // 画面に出す値
 const now = p => Math.round(C.cond(p) * 10) / 10;
 const note = (W, people) => W.cd = { d: date, v: Object.fromEntries(people.map(p => [p.pid, now(p)])) };
-// 表示用: [値, 型, 型の説明, 周期]。まだ調子を付けた日がないときは null
-const show = (W, p) => W.cd ? [W.cd.v[p.pid] ?? Math.round(wave(W.seed, p.pid, W.cd.d) * 10) / 10, ...(t => [t.n, t.d, t.days])(of(W.seed, p.pid))] : null;
+// 表示用: [値, 型, 型の説明, 周期, 振れ幅, 1回りの中の今日の位置(0〜1)]。後ろの3つで、画面が前後の日の波を描く(site/app.js の wavy)。まだ調子を付けた日がないときは null
+const show = (W, p) => W.cd ? [W.cd.v[p.pid] ?? Math.round(wave(W.seed, p.pid, W.cd.d) * 10) / 10, ...(t => [t.n, t.d, t.days, t.amp, Math.round(turn(t, W.cd.d) % 1 * 1e4) / 1e4])(of(W.seed, p.pid))] : null;
 module.exports = { dice, TYPE, NAME, GREAT, GOOD, LEAN, level, of, wave, start, now, note, show };
