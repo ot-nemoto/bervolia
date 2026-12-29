@@ -138,7 +138,7 @@ function jump(i, go = on) { anim = null; call = null; at = Math.max(0, Math.min(
 function board() {
   const end = at >= D.r.length, i = Math.min(at, D.r.length - 1), r = D.r[i], done = end || anim && anim.done, s = done ? r.s : prev(i), won = [0, 0]; D.sets.forEach((x, k) => { if (k + 1 < r.n || k + 1 === r.n && done && i === lastOf(r.n)) won[x[0] > x[1] ? 0 : 1]++; });
   const T = (t, k) => `<div><i class="sw" style="background:${t.col}"></i><div><b>${esc(t.short)}</b><small${r.v === k && !end ? ' class="sv"' : ''}>${r.v === k && !end ? '● サーブ' : esc(t.boss || '')}</small></div></div>`;
-  $('board').innerHTML = T(M.t[0], 0) + `<div class="mid"><small>${end ? '試合終了' : `第${r.n}セット`}　セット ${won.join('–')}</small><div id="sc" class="num"><span>${s[0]}</span><i>–</i><span>${s[1]}</span></div></div>` + T(M.t[1], 1); $('seek').value = at; $('seek').setAttribute('aria-valuetext', end ? '試合終了' : `第${r.n}セット ${s.join('対')}`); mark();
+  $('board').innerHTML = T(M.t[0], 0) + `<div class="mid"><small>${end ? '試合終了' : `第${r.n}セット`}　セット ${won.join('–')}</small><div id="sc" class="num"><span>${s[0]}</span><i>–</i><span>${s[1]}</span></div></div>` + T(M.t[1], 1); $('seek').value = at; $('seek').setAttribute('aria-valuetext', end ? '試合終了' : `第${r.n}セット ${s.join('対')}${done && Math.abs(tide[i].run) > 1 ? `、${M.t[tide[i].run > 0 ? 0 : 1].short}が${Math.abs(tide[i].run)}点続けて得点` : ''}`); mark();
 }
 const btn = (a, t, x = '') => `<button data-a="${a}" ${x}>${t}</button>`;
 function ctl() {
@@ -146,12 +146,22 @@ function ctl() {
   $('ctl').innerHTML = btn('back', '前の1点', at ? '' : 'disabled') + btn('go', on ? '一時停止' : at >= D.r.length ? 'もう一度見る' : '再生', 'class="go"') + btn('next', '次の1点', at < D.r.length ? '' : 'disabled') + btn('sp', `速さ ${sp}倍`) + btn('hi', '見どころだけ', `aria-pressed="${hi}"`) + `<span class="sets">${D.sets.slice(0, D.r[shown - 1].n).map((_, k) => btn('set' + (k + 1), `第${k + 1}セット`, `aria-pressed="${n === k + 1}"`)).join('')}</span>`;
   if (f) { const b = document.querySelector(`[data-a="${f}"]`); if (b) b.focus(); }
 }
-// 点差の流れ。まだ見ていない所は、勝敗が分からないように灰色で出す
+// 点差と勢いの流れ。まだ見ていない所は、勝敗が分からないように灰色で出す
 // 必ずあるセットの分だけを出し、最終セットは、そこに着いてから出す(何セットで終わるかを先に見せない)
-let shown = 0; const sure = () => { const m = Math.ceil(D.bo / 2), n = lastOf(Math.min(m, D.sets.length)) + 1; return seen >= n ? D.r.length : n; };
-function flow() { const n = shown = sure(); $('seek').max = n; $('flow').innerHTML = `<svg viewBox="0 0 ${n} 40" preserveAspectRatio="none" aria-hidden="true">${D.r.slice(0, n).map((r, i) => `<rect data-i="${i}" x="${i + .1}" width=".8" y="17" height="6"/>`).join('')}${D.r.slice(0, n).map((r, i) => i && r.n !== D.r[i - 1].n ? `<line x1="${i}" x2="${i}" y1="0" y2="40" vector-effect="non-scaling-stroke"/>` : '').join('')}</svg>`; }
+let shown = 0, tide = []; const sure = () => { const m = Math.ceil(D.bo / 2), n = lastOf(Math.min(m, D.sets.length)) + 1; return seen >= n ? D.r.length : n; };
+function flow() {
+  const n = shown = sure(), L = D.r.slice(0, n), svg = k => `<svg class="${k}" viewBox="0 0 ${n} 40" preserveAspectRatio="none" aria-hidden="true">${L.map((r, i) => `<rect x="${i + .1}" width=".8"/>`).join('')}${L.map((r, i) => i && r.n !== D.r[i - 1].n ? `<line x1="${i}" x2="${i}" y1="0" y2="40" vector-effect="non-scaling-stroke"/>` : '').join('')}</svg>`;
+  $('seek').max = n; $('flow').innerHTML = `<small>点差</small>${svg('df')}<small>勢い</small>${svg('td')}`; $('tos').innerHTML = L.map((r, i) => tide[i].to < 0 ? '' : `<b data-i="${i}" class="${tide[i].to ? 'r' : ''}" style="left:${(i / n * 100).toFixed(2)}%" title="${esc(M.t[tide[i].to].short)}がタイムアウト" hidden>T</b>`).join('');
+}
+const key = () => { const c = (x, t) => `<span><i style="background:${x}"></i>${t}</span>`; $('key').innerHTML = c('#f3f8f7', `${esc(M.t[0].short)}（左）`) + c('#ffb020', `${esc(M.t[1].short)}（右）`) + c('#8aa3a7', '同点') + c('#8fb9bb', 'これからの見どころ') + '<span><b>T</b>タイムアウト</span>'; };
 let seen = 0;
-function mark() { const lim = anim && anim.done ? at + 1 : at; seen = Math.max(seen, lim); if (shown !== sure()) { flow(); $('seek').value = at; ctl(); } document.querySelectorAll('#flow rect').forEach((q, i) => { const r = D.r[i], z = i < seen, d = z ? r.s[0] - r.s[1] : 0, h = z ? Math.max(3, Math.min(19, Math.abs(d) * 2)) : 6; q.setAttribute('y', z ? d >= 0 ? 20 - h : 20 : 17); q.setAttribute('height', h); q.setAttribute('class', (z ? d > 0 ? 'a' : d < 0 ? 'b' : 'e' : HL.has(i) ? 'h' : '') + (i === at ? ' now' : '')); }); }
+function mark() {
+  const lim = anim && anim.done ? at + 1 : at; seen = Math.max(seen, lim); if (shown !== sure()) { flow(); $('seek').value = at; ctl(); }
+  // v: 上(左のチーム)が正。h: 棒の高さ。w: 薄くする
+  const row = (k, f, idle) => document.querySelectorAll(`#flow .${k} rect`).forEach((q, i) => { const z = i < seen, [v, h, w] = z ? f(i) : [0, idle]; q.setAttribute('y', !z || !v ? 20 - h / 2 : v > 0 ? 20 - h : 20); q.setAttribute('height', h); q.setAttribute('class', (z ? v > 0 ? 'a' : v < 0 ? 'b' : 'e' : HL.has(i) ? 'h' : '') + (w ? ' w' : '') + (i === at ? ' now' : '')); });
+  row('df', i => { const d = D.r[i].s[0] - D.r[i].s[1]; return [d, d ? Math.max(3, Math.min(19, Math.abs(d) * 2)) : 4]; }, 6); row('td', i => { const v = tide[i].run, k = Math.min(4, Math.abs(v)); return [v, k * 4.5, k < 3]; }, 3);
+  document.querySelectorAll('#tos b').forEach(b => { b.hidden = +b.dataset.i >= seen && +b.dataset.i !== at; });
+}
 function side() { // 今コートにいる選手と、ここまでの得点。直近の経過
   const i = Math.min(at, D.r.length - 1), upto = anim && anim.done || at >= D.r.length ? i + 1 : i, pt = {}; D.r.slice(0, upto).forEach(r => { const s = r.t[r.t.length - 1], k = r.k[s.d][s.b], h = r.t.slice().reverse().find(x => x.a === 'spike'); let id = null; if (r.m === 'block' || r.m === 'ace') { const q = r.m === 'ace' ? r.t[0] : s; id = q.d + '-' + r.k[q.d][q.b]; } else if (h && h.d === r.w && r.m !== 'attErr' && r.m !== 'serveErr') id = h.d + '-' + r.k[h.d][h.b]; if (id) pt[id] = (pt[id] || 0) + 1; });
   const k = D.r[i].k; $('crew').innerHTML = [0, 1].map(d => `<div><h3><i class="sw s" style="background:${M.t[d].col}"></i>${esc(M.t[d].short)}</h3><ul>${[...new Set(k[d])].map(j => { const p = M.t[d].p[j], v = pt[d + '-' + j]; return `<li><span class="num">${p.n}</span><span>${esc(p.name)}<small>${p.role}、${p.h}cm</small></span><b class="num">${v ? v + '点' : ''}</b></li>`; }).join('')}</ul></div>`).join('');
@@ -179,7 +189,7 @@ open().then(x => {
   D = x; M = { t: x.t.map(t => ({ ...t, p: t.p.map(q => ({ n: q[0], name: q[1], role: q[2], h: q[3], atk: q[4], id: q[5], f: 0, mo: 0 })) })) };
   // 見どころ: セットの最後の3点、長いラリー、同点からの勝ち越しが続く終盤
   const val = D.r.map((r, i) => { const p = prev(i), m = Math.max(...r.s), T = r.n === D.bo ? Math.min(15, D.target) : D.target; return (i > lastOf(r.n) - 3 ? 20 : 0) + r.t.length * .8 + (r.m === 'block' ? 3 : 0) + (r.m === 'ace' ? 2 : 0) + (Math.abs(p[0] - p[1]) <= 1 && m > T - 5 ? 5 : 0); });
-  HL = new Set(val.map((v, i) => [v, i]).sort((a, b) => b[0] - a[0]).slice(0, 20).map(q => q[1])); document.title = `${x.t[0].short}対${x.t[1].short}の観戦`; $('when').textContent = `${+x.d.slice(5, 7)}月${+x.d.slice(8)}日　${x.rkn} 第${x.w}節`; $('bar').hidden = false; $('body').hidden = false; flow(); jump(0, false); size();
+  HL = new Set(val.map((v, i) => [v, i]).sort((a, b) => b[0] - a[0]).slice(0, 20).map(q => q[1])); document.title = `${x.t[0].short}対${x.t[1].short}の観戦`; $('when').textContent = `${+x.d.slice(5, 7)}月${+x.d.slice(8)}日　${x.rkn} 第${x.w}節`; $('bar').hidden = false; $('body').hidden = false; tide = TIDE(D.r, M.t); key(); flow(); jump(0, false); size();
   const ro = new ResizeObserver(() => { if (cv.clientWidth !== W) size(); }); ro.observe(cv); if (document.fonts) document.fonts.ready.then(size); requestAnimationFrame(loop);
 }).catch(e => { $('say').textContent = e.message === 'old' ? 'お使いのブラウザでは観戦できません。新しい版に更新してください。' : 'この試合の記録は見つかりませんでした。左上のリンクからリーグに戻れます。'; });
 fetch('version.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : { v: 'dev' }).catch(() => ({ v: 'dev' })).then(x => { const v = $('ver'); if (v) v.textContent = x.v; });

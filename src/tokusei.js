@@ -1,7 +1,7 @@
 // 特性。選手の能力が上がるのは、特性に目覚めたときだけ。全チームの全選手が、毎日同じ確率で引く(けが人も控えも)
 // p.bg: 持っている特性 [[能力, 数], …]。数は能力(p.atk など)に足してあるので、試合や監督の判断は能力だけを見ればよい
 const { VB, C } = require('./game.js'), { next: R, pick } = require('./random.js');
-const RATE = .05, MAX = 4, SN = { atk: 'スパイク', blk: 'ブロック', srv: 'サーブ', rec: 'レシーブ', set: 'トス', sta: 'スタミナ' };
+const RATE = .05, MAX = 4, SN = { atk: 'スパイク', blk: 'ブロック', srv: 'サーブ', rec: 'レシーブ', set: 'トス', sta: 'スタミナ', jmp: 'ジャンプ' };
 const TABLE = [[.6, 1], [.3, 6], [.08, 11], [.016, 16], [.003, 21], [.001, 26]]; // [割合, 一番小さい数]。それぞれ5とおりの数が、同じ確率で出る
 const roll = () => { let u = R(); const low = (TABLE.find(([q]) => (u -= q) < 0) || TABLE[0])[1]; return [pick(C.SK), low + Math.floor(R() * 5)]; };
 const text = ([k, n]) => `${SN[k]}+${n}`;

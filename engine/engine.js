@@ -6,7 +6,7 @@ const VB = (() => {
   const W = (side, x, y, z = 0) => side ? { x: 18 - x, y: 9 - y, z } : { x, y, z };
   const LANE = { L: 'レフト', Q: '速攻', R: 'ライト', B: 'バック' };
 
-  // 個性: 名前, 説明, 付きやすい役割(省略時は全員)
+  // 個性: 名前, 説明, 付くポジション(省略時は全員)。新しい世界で選手を作るときだけに使う
   const TRAIT = {
     clutch: ['勝負強い', '終盤（あと5点以内）になると全能力が上がる'],
     nerv: ['あがり症', '終盤（あと5点以内）は力を出しにくい'],
@@ -27,35 +27,38 @@ const VB = (() => {
   const has = (p, t) => !!p.tr && p.tr.includes(t);
   const fits = role => Object.keys(TRAIT).filter(t => !TRAIT[t][2] || TRAIT[t][2].includes(role));
 
-  // 選手: [背番号, 名前, 役割, 身長, スパイク, ブロック, サーブ, レシーブ, トス]
+  // 選手: [背番号, 名前, ポジション, 身長, スパイク, ブロック, サーブ, レシーブ, トス]
   const mk = a => ({ n: a[0], name: a[1], role: a[2], h: a[3], atk: a[4], blk: a[5], srv: a[6], rec: a[7], set: a[8], tr: BORN[a[1]] ? [BORN[a[1]]] : [], f: 0, st: {} });
-  // 8チーム。並びはチームの番号(0〜7)と同じ。site: ページで使う色(省略時は col) / w: 攻撃をどこに集めるか / serve: サーブの打ち方
-  // 選手の並び: S, OH1, MB1, OP, OH2, MB2, L。控えの5人は engine/market.js がそろえる
+  // 8チーム。並びはチームの番号(0〜7)と同じ。site: ページで使う色(省略時は col)
+  // 選手の並び: S, OH1, MB1, OP, OH2, MB2, L。この並びは新しい世界の始まりだけに使い、選手に決まったポジションはない。控えの13人は engine/market.js がそろえる
   const CLUBS = [
-    { name: '汐見ウェーブス', short: '汐見', col: '#ffffff', site: '#58b4dc', num: '#2b3358', pants: '#2b3358', w: { L: 3, Q: 2.4, R: 2.4, B: 1.4 }, serve: 'aim',
+    { name: '汐見ウェーブス', short: '汐見', col: '#ffffff', site: '#58b4dc', num: '#2b3358', pants: '#2b3358',
       p: [[1, '早瀬 美桜', 'S', 172, 45, 52, 60, 60, 74], [4, '朝倉 日向', 'OH', 180, 74, 58, 66, 58, 40], [10, '黒田 咲良', 'MB', 184, 66, 70, 54, 40, 35], [9, '南 楓', 'OP', 181, 69, 62, 62, 48, 38], [7, '三島 結衣', 'OH', 175, 63, 54, 60, 70, 45], [12, '藤代 凛', 'MB', 183, 63, 66, 56, 40, 35], [2, '小野 千佳', 'L', 160, 20, 20, 40, 80, 50]] },
-    { name: '若草ラビッツ', short: '若草', col: '#94ad35', num: '#22401f', pants: '#2a4422', w: { L: 2.6, Q: 6.5, R: 1.4, B: .9 }, serve: 'safe',
+    { name: '若草ラビッツ', short: '若草', col: '#94ad35', num: '#22401f', pants: '#2a4422',
       p: [[3, '森 小春', 'S', 165, 38, 42, 56, 60, 74], [5, '野沢 麻衣', 'OH', 172, 60, 48, 56, 66, 40], [11, '原 千夏', 'MB', 178, 68, 58, 50, 40, 30], [6, '辻 綾', 'OP', 173, 58, 50, 56, 52, 35], [8, '堀 美咲', 'OH', 171, 57, 46, 58, 68, 40], [13, '岸 由佳', 'MB', 177, 65, 56, 50, 40, 30], [1, '谷 萌', 'L', 157, 20, 20, 40, 78, 45]] },
-    { name: '北嶺スノーホークス', short: '北嶺', col: '#364c8c', num: '#ffffff', pants: '#3b3640', w: { L: 3, Q: 1.6, R: 3.4, B: 1.2 }, serve: 'safe',
+    { name: '北嶺スノーホークス', short: '北嶺', col: '#364c8c', num: '#ffffff', pants: '#3b3640',
       p: [[2, '白石 麗奈', 'S', 178, 46, 62, 60, 54, 70], [10, '伊吹 栞', 'OH', 184, 69, 68, 60, 50, 38], [15, '鷹野 優', 'MB', 190, 65, 80, 52, 34, 30], [9, '氷室 佳奈', 'OP', 186, 74, 70, 64, 44, 35], [7, '雪村 晴', 'OH', 181, 65, 64, 58, 60, 38], [16, '志賀 真央', 'MB', 188, 62, 77, 50, 36, 30], [4, '冬木 希', 'L', 163, 20, 20, 40, 72, 45]] },
-    { name: '帝都レガリア', short: '帝都', col: '#7d2430', num: '#ffffff', pants: '#3b3235', w: { L: 5.4, Q: 1.5, R: 2, B: 1.4 }, serve: 'power',
+    { name: '帝都レガリア', short: '帝都', col: '#7d2430', num: '#ffffff', pants: '#3b3235',
       p: [[1, '桐生 葵', 'S', 175, 46, 58, 66, 60, 78], [3, '神崎 梨花', 'OH', 187, 84, 68, 76, 56, 40], [12, '東条 紗英', 'MB', 186, 66, 73, 60, 40, 30], [8, '有馬 純', 'OP', 183, 69, 64, 72, 48, 35], [6, '九条 円香', 'OH', 178, 66, 60, 66, 70, 42], [14, '一ノ瀬 蘭', 'MB', 185, 65, 71, 58, 42, 30], [5, '宮下 穂乃', 'L', 162, 20, 20, 40, 80, 48]] },
-    { name: '南風シーサイド', short: '南風', col: '#e0682a', num: '#ffffff', pants: '#3d3737', w: { L: 2.4, Q: 1.4, R: 2.6, B: 4 }, serve: 'aim',
+    { name: '南風シーサイド', short: '南風', col: '#e0682a', num: '#ffffff', pants: '#3d3737',
       p: [[2, '浜野 瑠衣', 'S', 170, 42, 48, 60, 62, 73], [7, '波多野 恵理', 'OH', 178, 68, 54, 62, 60, 40], [11, '磯部 志保', 'MB', 180, 60, 62, 54, 40, 30], [10, '潮田 奈美', 'OP', 181, 72, 58, 66, 48, 35], [4, '真砂 結芽', 'OH', 174, 63, 52, 60, 66, 42], [15, '渚 花音', 'MB', 181, 60, 63, 52, 40, 30], [1, '島田 胡桃', 'L', 159, 20, 20, 40, 76, 45]] },
-    { name: '黒部ファルコンズ', short: '黒部', col: '#3a3636', num: '#ffffff', pants: '#2c2828', w: { L: 3, Q: 2, R: 2.6, B: 1 }, serve: 'power',
+    { name: '黒部ファルコンズ', short: '黒部', col: '#3a3636', num: '#ffffff', pants: '#2c2828',
       p: [[3, '立花 伊織', 'S', 174, 45, 56, 72, 56, 73], [8, '剱持 茉莉奈', 'OH', 182, 71, 60, 76, 56, 38], [14, '白馬 永遠', 'MB', 185, 65, 69, 66, 38, 30], [9, '室井 瀬奈', 'OP', 183, 70, 63, 78, 46, 35], [5, '富山 彩', 'OH', 177, 65, 56, 70, 62, 40], [12, '宇奈月 圭', 'MB', 184, 63, 68, 64, 38, 30], [6, '朝日 琴', 'L', 161, 20, 20, 40, 75, 45]] },
-    { name: '京極ブロッサムズ', short: '京極', col: '#653a70', num: '#ffffff', pants: '#3b3338', w: { L: 3.4, Q: 2.4, R: 2.6, B: 1.6 }, serve: 'aim',
+    { name: '京極ブロッサムズ', short: '京極', col: '#653a70', num: '#ffffff', pants: '#3b3338',
       p: [[8, '京野 菫', 'S', 171, 42, 50, 60, 58, 70], [2, '桜庭 陽葵', 'OH', 181, 71, 58, 62, 56, 38], [14, '嵐山 翼', 'MB', 185, 60, 68, 52, 36, 30], [10, '伏見 朱里', 'OP', 182, 69, 60, 62, 44, 35], [5, '白鳥 由良', 'OH', 177, 66, 54, 60, 60, 40], [17, '宇治 美琴', 'MB', 183, 62, 65, 54, 36, 30], [1, '清水 心菜', 'L', 160, 20, 20, 40, 73, 45]] },
-    { name: '瀬戸ドルフィンズ', short: '瀬戸', col: '#1f5a55', num: '#ffffff', pants: '#38353a', w: { L: 2.6, Q: 2.6, R: 2.5, B: 2.2 }, serve: 'aim',
+    { name: '瀬戸ドルフィンズ', short: '瀬戸', col: '#1f5a55', num: '#ffffff', pants: '#38353a',
       p: [[6, '灘 泉', 'S', 173, 50, 58, 64, 64, 73], [4, '塩屋 杏', 'OH', 179, 68, 60, 64, 66, 46], [12, '舞子 芹奈', 'MB', 183, 65, 67, 61, 46, 36], [9, '明石 夏芽', 'OP', 180, 68, 61, 65, 58, 42], [3, '須磨 律', 'OH', 177, 66, 58, 62, 69, 46], [15, '垂水 由紀', 'MB', 182, 64, 66, 60, 45, 36], [1, '高砂 乃愛', 'L', 162, 20, 20, 40, 76, 52]] }
   ];
   const ROLES = ['S', 'OH', 'MB', 'OP', 'OH', 'MB'];
+  // 戦い方。いまは全チーム同じ。w: 攻撃をどこに集めるか / serve: サーブの打ち方
+  const PLAN = { w: { L: 3.18, Q: 2.55, R: 2.45, B: 1.71 }, serve: 'aim' };
 
-  const team = d => ({ name: d.name, short: d.short, col: d.col, num: d.num, pants: d.pants, w: d.w, serve: d.serve,
+  const team = d => ({ name: d.name, short: d.short, col: d.col, num: d.num, pants: d.pants, ...PLAN,
     p: d.p.map(q => Array.isArray(q) ? mk(q) : { ...q, f: 0, st: {} }),
-    slots: [0, 1, 2, 3, 4, 5], rot: [0, 1, 2, 3, 4, 5], to: 2, subs: 0, pair: {}, hist: [], lane: { L: [0, 0], Q: [0, 0], R: [0, 0], B: [0, 0] }, err: 0 });
+    slots: [0, 1, 2, 3, 4, 5], rot: [0, 1, 2, 3, 4, 5], to: 2, hist: [], lane: { L: [0, 0], Q: [0, 0], R: [0, 0], B: [0, 0] }, err: 0 });
   // bo: 1=1セット勝負, 3=2セット先取(最終セットは15点)
-  const match = (a, b, target, bo = 1) => ({ bo, base: target, sets: [], won: [0, 0], setOver: false, srv1: null, t: [team(a), team(b)], sc: [0, 0], srv: R() < .5 ? 0 : 1, run: 0, target, over: false, log: [] });
+  // ok: 能力ごとの、試合の平均と基準との差(club.js の level が入れる)。どの能力からも引くので、全体が育っても同じように試合ができる
+  const match = (a, b, target, bo = 1) => ({ ok: { atk: 0, blk: 0, srv: 0, rec: 0, set: 0, jmp: 0 }, bo, base: target, sets: [], won: [0, 0], setOver: false, srv1: null, t: [team(a), team(b)], sc: [0, 0], srv: R() < .5 ? 0 : 1, run: 0, target, over: false, log: [] });
   // run: 正=左(0)のチームの連続得点, 負=右(1)のチームの連続得点。左と右で、計算に違いはない
 
   const posOf = (t, s) => t.rot.indexOf(s) + 1;
@@ -64,7 +67,7 @@ const VB = (() => {
   const who = (M, side, s) => { const t = M.t[side], p = posOf(t, s);
     return ROLES[s] === 'MB' && !front(t, s) && !(p === 1 && M.srv === side) ? 6 : t.slots[s]; };
   const HOME = { 1: [2, 7.4], 2: [7.4, 7.4], 3: [7.4, 4.5], 4: [7.4, 1.6], 5: [2, 1.6], 6: [1.6, 4.5] };
-  const find = (M, side) => { // 役割→スロット
+  const find = (M, side) => { // ポジション→スロット
     const t = M.t[side], f = [1, 4].find(s => front(t, s)), b = f === 1 ? 4 : 1, m = [2, 5].find(s => front(t, s)), l = m === 2 ? 5 : 2;
     return { S: 0, OP: 3, f, b, m, l };
   };
@@ -76,39 +79,37 @@ const VB = (() => {
     if (kind === 'defend') { const r = sF ? 0 : 3, br = sF ? 3 : 0; F[q.f] = [8.3, 1.9]; F[q.m] = [8.3, 4.5]; F[r] = [8.3, 7.1]; F[q.l] = [2.8, 1.8]; F[q.b] = [1.4, 4.5]; F[br] = [2.8, 7.2]; }
     return Object.assign(F, o);
   };
-  // 身長の効果: 178cmを基準に、1cmごとにスパイク0.3・ブロック0.45
-  // 178cmより低い分。小柄な選手は低い球を拾いやすく、疲れにくい(リベロは全員小柄なので対象外)
-  const low = p => p.role === 'L' ? 0 : Math.max(0, 178 - p.h), light = p => 1 - Math.min(.2, low(p) * .015);
+  // 高さの効果: 高さは 身長+(ジャンプ-60)cm。178cmを基準に、1cmごとにスパイク0.3・ブロック0.45。o: 試合の平均と基準との差(M.ok.jmp)
   const SPIKE = 4; // 疲れが入ると守りが有利になるので、スパイクの決定率が元と同じになるように足す
-  const HT = { atk: .3, blk: .45 }, tall = (p, k) => HT[k] ? (p.h - 178) * HT[k] : k === 'rec' ? low(p) * .2 : 0;
-  // 連係(0〜100): 打つ選手の bd。40が標準、速攻は1.5倍効く。セッター以外が上げた球には影響しない
-  const bond = (s, h, lane) => s.role === 'S' && h.bd !== undefined ? (h.bd - 40) * .055 * (lane === 'Q' ? 1.5 : 1) : 0;
+  const HT = { atk: .3, blk: .45 }, tall = (p, k, o = 0) => HT[k] ? (p.h + (p.jmp ?? 60) - 60 - o - 178) * HT[k] : 0;
+  const TOSS = .5, SETTER = 84.3, LIFT = 4.8; // トス1あたり、打つ力に足す数 / 平均的なセッターのトス / そのとき打つ力に足す数
+  const CHEER = { up: .2, calm: .7 }; // ムードメーカー: 全員に足す数 / 続けて取られたときの落ち込みを何倍にするか
   let MOOD = [false, false]; // ムードメーカーがコートにいるか(ラリーごとに更新)
   const isLate = M => Math.max(...M.sc) >= M.target - 5, isEarly = M => M.sc[0] + M.sc[1] < M.target * .5;
   const eff = (M, side, p, k) => {
-    let run = clamp(side ? -M.run : M.run, -4, 4), b = 0; if (run < 0 && MOOD[side]) run *= .4; if (has(p, 'moody')) run *= 2.6; 
+    let run = clamp(side ? -M.run : M.run, -4, 4), b = 0; if (run < 0 && MOOD[side]) run *= CHEER.calm; if (has(p, 'moody')) run *= 2.6; 
     if (has(p, 'slow')) b += isEarly(M) ? -4 : 2.5; if (isLate(M)) b += has(p, 'clutch') ? 5 : has(p, 'nerv') ? -5 : 0;
-    return (p[k] + tall(p, k) - (M.off || 0)) * (1 - p.f * .22) + run * .9 + b + (MOOD[side] ? .8 : 0);
+    return (p[k] + tall(p, k, M.ok.jmp) - M.ok[k]) * (1 - p.f * .22) + run * .9 + b + (MOOD[side] ? CHEER.up : 0);
   };
   const add = (p, k, v = 1) => p.st[k] = (p.st[k] || 0) + v;
-  const tire = (p, v) => p.f = Math.min(1, p.f + v * light(p));
+  const tire = (p, v) => p.f = Math.min(1, p.f + v);
 
   // 監督の読み: 相手の直近の攻撃が偏ると、そこを警戒する
   const guardOf = t => { const h = t.hist.slice(-8); if (h.length < 5) return null; const c = {}; h.forEach(l => c[l] = (c[l] || 0) + 1);
     const m = Object.entries(c).sort((a, b) => b[1] - a[1])[0]; return m[1] / h.length >= .5 ? m[0] : null; };
 
   const winner = M => { const w = M.won || [0, 0]; return (w[0] !== w[1] ? w[0] > w[1] : M.sc[0] > M.sc[1]) ? 0 : 1; };
-  // 次のセットへ: 得点・交代・タイムアウトを戻し、少し体力が回復
+  // 次のセットへ: 得点・タイムアウトを戻し、少し体力が回復
   function nextSet(M) {
     if (!M.setOver || M.over) return false; const n = M.sets.length; M.setOver = false; M.sc = [0, 0]; M.run = 0; M.srv1 = n === M.bo - 1 ? (R() < .5 ? 0 : 1) : 1 - M.srv1; M.srv = M.srv1;
     M.target = n === M.bo - 1 ? Math.min(15, M.base) : M.base;
-    M.t.forEach(t => { t.to = 2; t.subs = 0; t.pair = {}; t.hist = []; t.rot = [0, 1, 2, 3, 4, 5]; t.slots = [0, 1, 2, 3, 4, 5]; t.p.forEach(p => p.f = Math.max(0, p.f - .1)); }); return true;
+    M.t.forEach(t => { t.to = 2; t.hist = []; t.rot = [0, 1, 2, 3, 4, 5]; t.p.forEach(p => p.f = Math.max(0, p.f - .1)); }); return true;
   }
   function rally(M) {
     if (M.setOver) nextSet(M); if (!M.sets.length && !(M.sc[0] + M.sc[1])) M.srv1 = M.srv;
     const steps = [], A = M.srv, B = 1 - A;
-    // 両チームとも、自分の監督の戦い方で戦う。3点続けて取られたら確実なサーブに切り替え、相手の攻撃が偏ると、そこを警戒する
-    const T = M.t.map((t, i) => ({ serve: (i ? M.run : -M.run) >= 3 ? 'safe' : t.serve, guard: guardOf(M.t[1 - i]), w: t.w }));
+    // 相手の攻撃が偏ると、そこを警戒する
+    const T = M.t.map((t, i) => ({ serve: t.serve, guard: guardOf(M.t[1 - i]), w: t.w }));
     const P = (side, s) => M.t[side].p[who(M, side, s)];
     const crew = [0, 1].map(d => [0, 1, 2, 3, 4, 5].map(s => who(M, d, s)));
     MOOD = [0, 1].map(d => crew[d].some(i => has(M.t[d].p[i], 'mood')));
@@ -118,9 +119,9 @@ const VB = (() => {
     const go = () => {
       const s0 = M.t[A].rot[0], sv = P(A, s0), mode = T[A].serve, rq = find(M, B);
       const F0 = { [A]: form(M, A, 'home', { [s0]: [-.7, 7] }), [B]: form(M, B, 'receive') };
-      const power = eff(M, A, sv, 'srv') + { safe: -9, power: 12, aim: 0 }[mode] + (has(sv, 'ace') ? 3 : 0), pe = clamp({ safe: .035, power: .16, aim: .085 }[mode] - (sv.srv - (M.off || 0) - 60) / 500, .015, .25) * (has(sv, 'ace') ? .55 : 1);
+      const power = eff(M, A, sv, 'srv') + { safe: -9, power: 12, aim: 0 }[mode] + (has(sv, 'ace') ? 3 : 0), pe = clamp({ safe: .035, power: .16, aim: .085 }[mode] - (sv.srv - M.ok.srv - 60) / 500, .015, .25) * (has(sv, 'ace') ? .55 : 1);
       const ps = [rq.f, rq.l, rq.b]; let r = ps[R() * 3 | 0];
-      if (mode === 'aim' && R() < .75) r = ps.slice().sort((a, b) => P(B, a).rec + tall(P(B, a), 'rec') - P(B, b).rec - tall(P(B, b), 'rec'))[0];
+      if (mode === 'aim' && R() < .75) r = ps.slice().sort((a, b) => P(B, a).rec - P(B, b).rec)[0];
       add(sv, 'sv');
       const base = F0[B][r], land = [base[0] + N() * .5, clamp(base[1] + N() * .6, .6, 8.4)];
       const srvStep = push({ side: A, by: s0, act: 'serve', mode, from: W(A, -.7, 7, 2.6), to: null, h: mode === 'power' ? .7 : 1.6, d: mode === 'power' ? .8 : 1.1, F: { [A]: form(M, A, 'defend', { [s0]: [-.3, 7] }), [B]: form(M, B, 'receive', { [r]: land }) }, F0,
@@ -154,10 +155,10 @@ const VB = (() => {
         push({ side, by: s, act: 'set', to: W(side, hit[0], hit[1], 2.95), h: lane === 'Q' ? .35 : g === 1 ? 2.1 : lane === 'B' ? 1.3 : 1.5, d: lane === 'Q' ? .5 : g === 1 ? 1.25 : 1, F: { [side]: form(M, side, 'attack', { [s]: sp, [hs]: hit }), [o]: FO }, block: { side: o, s: bl }, lane, g, mb: qf.m,
           say: `${setter.name}のトスは${LANE[lane]}${lane === 'Q' ? '！' : 'へ'}`, term: { L: 'left', Q: 'quick', R: 'right', B: 'back' }[lane] });
         // 打つ
-        const pow = SPIKE + eff(M, side, hp, 'atk') + (eff(M, side, setter, 'set') - 65) * .25 + (has(setter, 'brain') ? [0, -3, 3, 5] : [0, -11, -2, 4])[g] + { L: 0, Q: 5, R: 0, B: -3 }[lane] + bond(setter, hp, lane) + (lane === 'Q' && has(hp, 'quick') ? 7 : lane === 'B' && has(hp, 'back') ? 9 : 0);
+        const pow = SPIKE + eff(M, side, hp, 'atk') + LIFT + (eff(M, side, setter, 'set') - SETTER) * TOSS + (has(setter, 'brain') ? [0, -8, -.5, 4.3] : [0, -11, -2, 4])[g] + { L: 0, Q: 5, R: 0, B: -3 }[lane] + (lane === 'Q' && has(hp, 'quick') ? 7 : lane === 'B' && has(hp, 'back') ? 9 : 0);
         const bv = bl.length ? bl.reduce((a, b) => a + eff(M, o, P(o, b), 'blk') + (laneG && has(P(o, b), 'read') ? 9 : 0), 0) / bl.length + (bl.length - 1) * 7 : 40;
         const backs = [oq.l, oq.b, front(M.t[o], 0) ? 3 : 0], dv = backs.reduce((a, b) => a + eff(M, o, P(o, b), 'rec'), 0) / 3;
-        const pBlk = bl.length ? clamp(.075 + (bv - pow) / 260 + (laneG ? .04 : 0), .015, .3) : 0, pErr = clamp(.075 + (g === 1 ? .035 : 0) + hp.f * .04 - (hp.atk - (M.off || 0) - 65) / 600, .03, .2);
+        const pBlk = bl.length ? clamp(.075 + (bv - pow) / 260 + (laneG ? .04 : 0), .015, .3) : 0, pErr = clamp(.075 + (g === 1 ? .035 : 0) + hp.f * .04 - (hp.atk - M.ok.atk - 65) / 600, .03, .2);
         // 守りの高さ: ブロックとレシーブの平均。攻撃だけに寄せたチームが強くなりすぎないように、ふつうの高さ(73)との差は1.3倍効かせる
         const mean = (bv + dv) / 2, wall = bl.length ? 73 + (mean - 73) * 1.3 : mean;
         const pKill = clamp(.37 + (pow - wall) / 130 - (laneG ? .06 : 0) + (guard && !laneG ? .035 : 0) + (bl.length ? 0 : .06), .12, .68);
@@ -190,14 +191,11 @@ const VB = (() => {
     const [a, b] = M.sc; if (Math.max(a, b) >= M.target && Math.abs(a - b) >= 2) { M.setOver = true; M.sets.push([a, b]); M.won[a > b ? 0 : 1]++; if (Math.max(...M.won) > M.bo / 2) M.over = true; }
     M.log.push({ n: M.sets.length + (M.setOver ? 0 : 1), w: res.win, c: res.call, s: [a, b], say: res.say });
     if (M.setOver) return res;
-    // 疲れた先発を、同じ役割の控えに代える(各枠1回、1セット3人まで)
-    for (const t of M.t) { if (t.subs >= 3) continue; const v = q => (q.atk + q.blk + tall(q, 'atk') + tall(q, 'blk') + q.rec * .5) * (1 - q.f * .4);
-      for (let s = 1; s < 6; s++) { const p = t.p[t.slots[s]]; if (p.f < .42 || t.pair[s] || R() > .3) continue; const b = t.p.findIndex((q, i) => i > 6 && !q.hurt && q.role === p.role && !t.slots.includes(i) && !Object.values(t.pair).some(x => x.b === i) && v(q) > v(p)); if (b > 0) { t.pair[s] = { a: t.slots[s], b }; t.slots[s] = b; t.subs++; break; } } }
     // 4点続けて取られたら、タイムアウトを考える
     if (Math.abs(M.run) >= 4 && R() < .6) timeout(M, M.run > 0 ? 1 : 0);
     return res;
   }
   function timeout(M, side) { const t = M.t[side]; if (!t.to) return false; t.to--; M.run = 0; t.p.forEach(p => p.f = Math.max(0, p.f - .1)); M.t[1 - side].p.forEach(p => p.f = Math.max(0, p.f - .05)); return true; }
-  return { tall, light, bond, winner, nextSet, TRAIT, BORN, has, fits, CLUBS, ROLES, LANE, mk, match, rally, timeout, who, front, posOf, form, W, guardOf, find };
+  return { tall, winner, nextSet, TRAIT, BORN, has, fits, CLUBS, ROLES, LANE, mk, match, rally, timeout, who, front, posOf, form, W, guardOf, find };
 })();
 if (typeof module !== 'undefined') module.exports = VB;

@@ -21,6 +21,7 @@ const ABROAD = `ブラジル: ルアナ ベアトリス カミラ イザベラ �
 タイ: ナリン ピムチャ カニャ スダー / スクサワット チャイヤー ウォンサー ブンミー
 ドミニカ共和国: ヤスミン カルメン ルシア ロサ / ペーニャ カスティーヨ ロサリオ バルデス
 フィリピン: マリセル ジャスミン アンジェラ テレサ / サントス レイエス クルス メンドーサ`.split('\n').map(x => { const [nat, L] = x.split(': '), [a, b] = L.split(' / ').map(s => s.split(' ')); return { nat, a, b }; });
+// 試し用の世界だけの決まり。登場する160人は、名簿(cast.js)のとおり1チーム3人
 const LIMIT = 2, RATE = [.35, .13]; // 1チームの人数の上限 / 新しい選手が外国人になる割合(チームに0人、1人のとき)
 
 // 「アナ・シルバ」は「シルバ」、「朝倉 日向」は「朝倉」、「朝倉 日向」の名前は「日向」
@@ -39,8 +40,6 @@ C.naming = (G, team, past = []) => {
   for (let i = 0; i < 50; i++) { x = R() < (RATE[n] || 0) ? abroad(F, M, L.map(p => p.nat), pick) : { name: home(F, M, pick) }; if (!past.includes(x.name)) return x; }
   return x;
 };
-// 外国人枠。p がチーム(P は名簿)に入れるか。out: 入れ替わりに出る選手
-C.room = (P, p, out) => !p.nat || P.filter(q => q.nat && q !== out).length < LIMIT;
 
 /* ---------- 今いる選手の名前を直す ---------- */
 // 各チームに外国人選手がいなければ1人を外国人にし、下の名前が重なる選手は1人を残して変える。戻り値は [前の名前, 新しい名前] の並び
@@ -54,7 +53,7 @@ function mix(G, seed, said = '', gone = '') {
   const twin = (P, p, f) => P.some(q => q !== p && f(q.name) === f(p.name));
   rosters(G).forEach(P => {
     if (P.some(p => p.nat)) return; const on = p => P.indexOf(p) < 7, L = P.filter(safe);
-    const v = p => (bare(p) ? 0 : 16) + (on(p) ? 4 : 0) + (twin(P, p, family) ? 2 : 0) + (twin(all, p, given) ? 2 : 0) + (C.hitter(p) ? 1 : 0);
+    const v = p => (bare(p) ? 0 : 16) + (on(p) ? 4 : 0) + (twin(P, p, family) ? 2 : 0) + (twin(all, p, given) ? 2 : 0);
     const p = L.sort((a, b) => v(b) - v(a))[0]; if (p) turn(p, abroad(F, M, all.map(q => q.nat), choose));
   });
   // 変えられない選手を先に数えて、重なる相手のほうを変える
