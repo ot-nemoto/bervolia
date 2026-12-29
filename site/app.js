@@ -42,6 +42,10 @@ const DROP = 30, energy = (p, log, W, H) => { if (p.hp === undefined) return '';
 const wakeRows = L => `<ul class="wake">${L.map(x => { const p = ALL.get(x.p); return `<li>${face(p)}<div>${nm(x.p) || esc(x.name)}<small>${esc(T(x.club).short)}${p && p.role ? `、${p.role}` : ''}</small></div><div class="got">${bd(x.t)}${swapped(x.off)}</div></li>`; }).join('')}</ul>`;
 const wakeBox = (d, id) => { const L = (d.wake || []).filter(x => x.club === id); return L.length ? `<section><h2>目覚めた選手</h2>${wakeRows(L)}</section>` : ''; };
 
+// 新しくついた個性。d.gift がない日(足す前の日報)では、何も出さない
+const giftRows = L => `<ul class="wake">${L.map(x => { const p = ALL.get(x.p); return `<li>${face(p)}<div>${nm(x.p) || esc(x.name)}<small>${esc(T(x.club).short)}${p && p.role ? `、${p.role}` : ''}</small><small>${esc(I.trait[x.t] || '')}</small></div><div class="got"><span class="tag">${esc(x.t)}</span></div></li>`; }).join('')}</ul>`;
+const giftBox = (d, id) => { const L = (d.gift || []).filter(x => x.club === id); return L.length ? `<section><h2>新しい個性</h2>${giftRows(L)}</section>` : ''; };
+
 /* ---------- グラフ ---------- */
 function line(pts, o) { // pts: [横の値, 縦の値, 吹き出し]。1系列の折れ線
   const W = o.w || Math.min(600, innerWidth - 32), H = o.h || 220, L = 34, B = o.x ? 24 : 8, T = 12, Rr = o.r || 14, xs = pts.map(p => p[0]), lo0 = Math.min(...pts.map(p => p[1]), o.zero ? 0 : 1e9), hi0 = Math.max(...pts.map(p => p[1]), o.zero ? 0 : -1e9), step = [1, 2, 5, 10, 20, 50, 100].find(s => (hi0 - lo0) / s <= 4) || 200, lo = Math.floor(lo0 / step) * step, hi = Math.max(lo + step, Math.ceil(hi0 / step) * step);
@@ -70,7 +74,7 @@ async function teamDay(id) {
   <section><h2>選手の成績</h2><div class="scroll"><table><thead><tr><th>選手</th><th>得点</th><th>ブロック</th><th>エース</th><th>好守</th><th>アシスト</th></tr></thead><tbody>${g.st[me].map(s => `<tr><td>${nm(s[0]) || '退団した選手'}</td>${[1, 3, 4, 5, 6].map(k => `<td class="num">${s[k]}</td>`).join('')}</tr>`).join('')}</tbody></table></div><p class="soft" style="margin-top:8px">エースはサーブだけで取った点、好守は難しい球を拾った数、アシストは得点につながったトスの数です。</p></section>` : ''}</div>
   <div>${c.say ? `<section class="say"><div class="sb">${cface(t)}<div><p>「${esc(c.say)}」</p><small>${esc(c.boss)}監督</small></div></div><button data-go="t/${id}" class="plain">チームのページを見る</button></section>` : ''}
   ${c.diary.length ? `<section><h2>選手の日記</h2><ul class="diary">${c.diary.map(x => `<li><p>${esc(x.t)}</p><p class="soft">${nm(x.p) || esc(x.name)}</p></li>`).join('')}</ul></section>` : ''}
-  ${wakeBox(d, id)}</div></div>`;
+  ${wakeBox(d, id)}${giftBox(d, id)}</div></div>`;
 }
 /* ---------- 選手 ---------- */
 const form = t => t.form.slice(-7).map(f => `<span class="${f[1] > f[2] ? 'o' : 'x'}">${f[1] > f[2] ? '○' : '●'}</span>`).join('') || '−';
@@ -139,10 +143,10 @@ function article(d) {
   ${p.games.length ? `<section><h2>ほかの${p.games.length}試合</h2><ul class="rows">${p.games.map(z => { const g = d.games[z.g], w = z.m ? [g.won[1], g.won[0]] : g.won; return `<li><div class="game"><span class="won">${tm(z.id)}</span><span class="num">${w.join('–')}</span><span>${tm(z.foe)}</span></div><p class="soft" style="text-align:center">${setText(g, z.m)}</p><h3 class="gh">${esc(z.head)}</h3><p>${z.text.map(link).join('')}</p>${watchRow(d, z.g)}<details><summary>監督の話と、活躍した選手</summary><div class="talk">${z.say.map(x => `<div>${quote(x)}</div>`).join('')}</div><div class="two">${tops(g, z.m)}${tops(g, 1 - z.m)}</div></details></li>`; }).join('')}</ul></section>` : ''}`;
 }
 const plain = d => `<article class="head"><h2>${esc(d.lg.head)}</h2><div class="lead">${d.lg.lead.map(t => `<p>${link(t)}</p>`).join('')}</div></article>${d.games.length ? `<section><h2>今日の${d.games.length}試合</h2><ul class="rows">${d.games.map((g, i) => gameRow(g, i, d)).join('')}</ul></section>` : ''}`;
-// 選手の話題: 絶好調、目覚めた特性、けが
+// 選手の話題: 絶好調、目覚めた特性、新しい個性、けが
 function topics(d) {
-  const p = d.paper || {}, hot = p.hot || [], brief = p.brief || [], wake = d.wake || [], box = (n, h) => `<h3>${n}</h3>${h}`, list = L => `<ul class="rows">${L.map(t => `<li>${t}</li>`).join('')}</ul>`;
-  const L = [hot.length && box('絶好調だった選手', `<ul class="wake">${hot.map(x => { const q = ALL.get(x.p); return `<li>${face(q, 0)}<div>${nm(x.p) || esc(x.name)}<small>${esc(T(x.club).short)}${q && q.role ? `、${q.role}` : ''}</small>${x.st ? `<small>${esc(x.st)}</small>` : ''}</div></li>`; }).join('')}</ul>`), wake.length && box('目覚めた特性', wakeRows(wake)), brief.length && box('短信', list(brief.map(t => `<p>${link(t)}</p>`)))].filter(Boolean);
+  const p = d.paper || {}, hot = p.hot || [], brief = p.brief || [], wake = d.wake || [], gift = d.gift || [], box = (n, h) => `<h3>${n}</h3>${h}`, list = L => `<ul class="rows">${L.map(t => `<li>${t}</li>`).join('')}</ul>`;
+  const L = [hot.length && box('絶好調だった選手', `<ul class="wake">${hot.map(x => { const q = ALL.get(x.p); return `<li>${face(q, 0)}<div>${nm(x.p) || esc(x.name)}<small>${esc(T(x.club).short)}${q && q.role ? `、${q.role}` : ''}</small>${x.st ? `<small>${esc(x.st)}</small>` : ''}</div></li>`; }).join('')}</ul>`), wake.length && box('目覚めた特性', wakeRows(wake)), gift.length && box('新しい個性', giftRows(gift)), brief.length && box('短信', list(brief.map(t => `<p>${link(t)}</p>`)))].filter(Boolean);
   return L.length ? `<section class="topics"><h2>選手の話題</h2>${L.join('')}</section>` : '';
 }
 // MVP。I.leagues の mvp: { p: 番号, c: チーム, role: 一番多く就いたポジション, n: 先発した試合, rk: 同じポジションの中の順位, of: 比べた人数, st: シリーズの成績(ST の順) }

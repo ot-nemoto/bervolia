@@ -1,5 +1,5 @@
 // 1日を進める。W: 保存する世界の状態 { G, ... }。戻り値: その日の記事のデータ。8チームすべてを同じ手順で動かす
-const { C } = require('./game.js'), { seed } = require('./random.js'), L8 = require('./league.js'), CL = require('./clubs.js'), PP = require('./paper.js'), PE = require('./people.js'), TK = require('./tokusei.js'), CD = require('./choushi.js'), SM = require('./stamina.js'), MV = require('./mvp.js');
+const { C } = require('./game.js'), { seed } = require('./random.js'), L8 = require('./league.js'), CL = require('./clubs.js'), PP = require('./paper.js'), PE = require('./people.js'), TK = require('./tokusei.js'), KO = require('./kosei.js'), CD = require('./choushi.js'), SM = require('./stamina.js'), MV = require('./mvp.js');
 
 function create(name) { // 新しい世界
   seed(`${name}:はじまり`); const G = C.fresh(); PE.mix(G, name); const W = { cast: { d: '' }, stay: 1, res: 2, free: 1, sta: 1, jmp: 1, sr: 1, mix: { d: '', m: [] }, bg: 1, v: 1, seed: name, no: 0, last: '', seq: 0, G, leagues: [] }; L8.ensure(W); return W;
@@ -8,8 +8,8 @@ const table = G => C.table(G).map(t => ({ name: t.name, w: t.w, l: t.l, s: t.s }
 
 function run(W, date) {
   const G = W.G; if (W.last && date <= W.last) throw Error(`${date} はもう終わっています`); seed(`${W.seed}:${date}`); CD.start(W, date); W.no++; W.last = date;
-  const note = {}, tell = (pid, k, t) => { (note[pid] = note[pid] || []).push({ k, t }); }, played = new Map(), wake = TK.draw(G, tell);
-  const day = { d: date, no: W.no, kind: G.phase === 'season' ? 'review' : 'match', ...(G.phase === 'season' ? review(W) : match(W, note, played)), wake, note };
+  const note = {}, tell = (pid, k, t) => { (note[pid] = note[pid] || []).push({ k, t }); }, played = new Map(), wake = TK.draw(G, tell), gift = KO.draw(G, tell);
+  const day = { d: date, no: W.no, kind: G.phase === 'season' ? 'review' : 'match', ...(G.phase === 'season' ? review(W) : match(W, note, played)), wake, gift, note };
   L8.hurts(W, day); if (day.kind === 'match') CL.diaries(W, day); SM.rest(L8.rosters(G).flat()); day.paper = PP.make(W, day, played); return day;
 }
 
