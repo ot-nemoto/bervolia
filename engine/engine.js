@@ -6,7 +6,7 @@ const VB = (() => {
   const W = (side, x, y, z = 0) => side ? { x: 18 - x, y: 9 - y, z } : { x, y, z };
   const LANE = { L: 'レフト', Q: '速攻', R: 'ライト', B: 'バック' };
 
-  // 個性: 名前, 説明, 付くポジション(省略時は全員)。新しい世界で選手を作るときだけに使う
+  // 個性: 名前, 説明, 付くポジション(省略時は全員)。ポジションは、新しい世界で選手を作るときだけに使う。あとからつく個性(src/kosei.js)には関係しない
   const TRAIT = {
     clutch: ['勝負強い', '終盤（あと5点以内）になると全能力が上がる'],
     nerv: ['あがり症', '終盤（あと5点以内）は力を出しにくい'],
@@ -88,7 +88,7 @@ const VB = (() => {
   const isLate = M => Math.max(...M.sc) >= M.target - 5, isEarly = M => M.sc[0] + M.sc[1] < M.target * .5;
   const eff = (M, side, p, k) => {
     let run = clamp(side ? -M.run : M.run, -4, 4), b = 0; if (run < 0 && MOOD[side]) run *= CHEER.calm; if (has(p, 'moody')) run *= 2.6; 
-    if (has(p, 'slow')) b += isEarly(M) ? -4 : 2.5; if (isLate(M)) b += has(p, 'clutch') ? 5 : has(p, 'nerv') ? -5 : 0;
+    if (has(p, 'slow')) b += isEarly(M) ? -4 : 2.5; if (isLate(M)) b += (has(p, 'clutch') ? 5 : 0) - (has(p, 'nerv') ? 5 : 0); // 両方持つと、打ち消し合う
     return (p[k] + tall(p, k, M.ok.jmp) - M.ok[k]) * (1 - p.f * .22) + run * .9 + b + (MOOD[side] ? CHEER.up : 0);
   };
   const add = (p, k, v = 1) => p.st[k] = (p.st[k] || 0) + v;
@@ -183,7 +183,7 @@ const VB = (() => {
     };
     const late = isLate(M), early = isEarly(M), run0 = M.run, res = go();
     if (hero) { const [p, k] = hero, up = res.win ? -run0 : run0;
-      const t = late && has(p, 'clutch') ? 'clutch' : k && has(p, k) ? k : has(p, 'moody') && up >= 2 ? 'moody' : has(p, 'slow') && !early && R() < .4 ? 'slow' : null, g = saver[res.win];
+      const t = late && has(p, 'clutch') && !has(p, 'nerv') ? 'clutch' : k && has(p, k) ? k : has(p, 'moody') && up >= 2 ? 'moody' : has(p, 'slow') && !early && R() < .4 ? 'slow' : null, g = saver[res.win];
       res.trait = t ? { n: p.name, t } : g ? { n: g.name, t: 'dig' } : null; if (res.trait) res.say += ` ${res.trait.n}の個性「${TRAIT[res.trait.t][0]}」が光った`; } res.steps = steps; res.crew = crew; res.touches = steps.length;
     M.sc[res.win]++; M.run = res.win ? Math.min(-1, M.run - 1) : Math.max(1, M.run + 1);
     if (res.win !== M.srv) { const t = M.t[res.win]; t.rot.push(t.rot.shift()); M.srv = res.win; res.sideout = true; }
