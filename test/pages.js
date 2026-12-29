@@ -31,6 +31,8 @@ const el = () => ({ innerHTML: '', textContent: '', dataset: {}, style: { setPro
       for (let k = 0; k < 40; k++) { const M = C.newMatch(G, k % 8, (k + 3) % 8), W = []; let to = -1; while (!M.over) { if (M.setOver) VB.nextSet(M); const r0 = M.run, was = M.t.map(t => t.to), r = VB.rally(M), run = r.win ? Math.min(-1, r0 - 1) : Math.max(1, r0 + 1); W.push({ run, to }); to = M.t.findIndex((t, i) => t.to < was[i]); if (to >= 0) tos++; else A.equal(M.run, run); }
         const x = JSON.parse(require('zlib').gunzipSync(RP.take(M, { d: '2027-01-01', a: k % 8, b: (k + 3) % 8, boss: ['', ''] }))); A.deepEqual(TIDE(x.r, x.t), W); }
       A.ok(tos > 20, 'タイムアウトのある試合で確かめる'); }
+    // タブのアイコンは、観戦の画面にも同じものを出す
+    { const icon = f => (read(path.join(__dirname, '../site', f)).match(/<link rel="icon"[^\n]*?\/svg>">/) || [])[0]; A.ok(icon('index.html')); A.equal(icon('watch.html'), icon('index.html')); }
     console.log('全部のページを作れました');
   } finally { fs.rmSync(dir, { recursive: true }); }
 })().catch(e => { console.error(e); process.exit(1); });
