@@ -1,7 +1,7 @@
 // 選手の動き：試合エンジンのsteps(接触の列)から、選手ごとの移動(seg)と動作(act)の計画を作る。描画はgame.js。
 // 姿勢 = 体の座標(身長178cm基準, x=前方, y=上)での [腰高, 上体の前傾(rad), 左手xy, 右手xy, 左足xy, 右足xy]。手は肩から、足は床から。
 const MOTION = (() => {
-  const LEAD = 1.15, WAIT = -1.5, // WAIT: サーバーの待機位置(エンドラインの後ろ)
+  const LEAD = 1.15, WAIT = -1.5, NET = 2.35, // NET: ネットの上端(watch.js の net と同じ) / WAIT: サーバーの待機位置(エンドラインの後ろ)
      clamp = (v, a, b) => Math.max(a, Math.min(b, v)), sm = u => u * u * (3 - 2 * u);
   const BASE = {
     idle: [.84, .1, .14, -.42, .2, -.4, -.12, .05, .14, .05], def: [.67, .5, .3, -.32, .36, -.3, -.26, .05, .28, .05],
@@ -72,6 +72,8 @@ const MOTION = (() => {
         s.to.z = HAND[k].y * z + .1; const x = s.to.x - f * HAND[k].x * z; go(d, j, t0 + .08, Math.max(t0 + .3, t1 - (hard ? .02 : .2)), x, s.to.y, dive ? 'acc' : ''); act(d, j, k, t1, { face: f }); }
       if (nx.act === 'block') { s.to.z = 2.75; }
     });
+    // 相手のコートへ入るサーブは、ネットの上を通るように、山の高さを足りない分だけ上げる
+    { const b = S.from, u = (9 - b.x) / (S.to.x - b.x); if (u > 0 && u < 1) S.h = Math.max(S.h, (NET + .15 - b.z - (S.to.z - b.z) * u) / (4 * u * (1 - u))); }
     // 得点後: 勝った側は中央に集まる
     TR[r.win].forEach((T, j) => { const a = j / 6 * 6.28, c = VB.W(r.win, 5 + Math.cos(a) * .95, 4.6 + Math.sin(a) * 1.15), dv = T.act.find(x => x.k === 'dive' && x.t > end - 1), b = end + (dv ? 1 : .22 + (j % 3) * .08); go(r.win, j, b, b + Math.max(.4, dist(at(T, b), c.x, c.y) / 4), c.x, c.y); });
     return { TR, st, end, jump, lead };

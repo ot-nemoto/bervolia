@@ -91,8 +91,8 @@ const VB = (() => {
     if (has(p, 'slow')) b += isEarly(M) ? -4 : 2.5; if (isLate(M)) b += (has(p, 'clutch') ? 5 : 0) - (has(p, 'nerv') ? 5 : 0); // 両方持つと、打ち消し合う
     return (p[k] + tall(p, k, M.ok.jmp) - M.ok[k]) * (1 - p.f * .22) + run * .9 + b + (MOOD[side] ? CHEER.up : 0);
   };
-  // ジャンプサーブ(mode は power): サーブとジャンプが高い選手だけが、rate の割合で打つ(残りは弱点を狙う)。ミスは増えるが、威力に up と、ジャンプ1につき high を足す
-  const JS = { srv: 65, jmp: 60, rate: .5, up: 18, high: .3 }, jumper = p => Math.round(p.srv) >= JS.srv && Math.round(p.jmp) >= JS.jmp; // 画面に出す能力(四捨五入)で決める
+  // ジャンプサーブ(mode は power): サーブとジャンプが高い選手だけが、rate の割合で打つ(残りは弱点を狙う)。ミスは増えるが、威力に up と、ジャンプが jmp を1超えるごとに high を足す。条件をぎりぎり満たす選手でも、点を取る割合が「弱点を狙う」を下回らない強さにしている
+  const JS = { srv: 65, jmp: 60, rate: .5, up: 21, high: .1 }, jumper = p => Math.round(p.srv) >= JS.srv && Math.round(p.jmp) >= JS.jmp; // 画面に出す能力(四捨五入)で決める
   const add = (p, k, v = 1) => p.st[k] = (p.st[k] || 0) + v;
   const tire = (p, v) => p.f = Math.min(1, p.f + v);
 
@@ -121,7 +121,7 @@ const VB = (() => {
     const go = () => {
       const s0 = M.t[A].rot[0], sv = P(A, s0), mode = T[A].serve === 'aim' && sv.js && R() < JS.rate ? 'power' : T[A].serve, rq = find(M, B);
       const F0 = { [A]: form(M, A, 'home', { [s0]: [-.7, 7] }), [B]: form(M, B, 'receive') };
-      const power = eff(M, A, sv, 'srv') + { safe: -9, power: JS.up + (sv.jmp - 60 - M.ok.jmp) * JS.high, aim: 0 }[mode] + (has(sv, 'ace') ? 3 : 0), pe = clamp({ safe: .035, power: .16, aim: .085 }[mode] - (sv.srv - M.ok.srv - 60) / 500, .015, .25) * (has(sv, 'ace') ? .55 : 1);
+      const power = eff(M, A, sv, 'srv') + { safe: -9, power: JS.up + (sv.jmp - JS.jmp) * JS.high, aim: 0 }[mode] + (has(sv, 'ace') ? 3 : 0), pe = clamp({ safe: .035, power: .16, aim: .085 }[mode] - (sv.srv - M.ok.srv - 60) / 500, .015, .25) * (has(sv, 'ace') ? .55 : 1);
       const ps = [rq.f, rq.l, rq.b]; let r = ps[R() * 3 | 0];
       if (mode === 'aim' && R() < .75) r = ps.slice().sort((a, b) => P(B, a).rec - P(B, b).rec)[0];
       add(sv, 'sv');
