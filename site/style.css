@@ -96,7 +96,8 @@ select{font:inherit;font-weight:700;color:inherit;background:var(--bg);border:2p
 .talk{display:grid;gap:10px;margin:14px 0}.talk>div{display:flex;gap:10px;align-items:center;background:var(--field);border-radius:10px;padding:12px 14px}.talk p{font-weight:700;font-size:15px}.talk small{display:block;font-weight:500;font-size:13px;color:var(--soft)}.gh{font-size:18px;margin:8px 0 4px}
 .topics h3{margin:18px 0 8px}.topics h2+h3{margin-top:0}
 /* けが: 名前の横のばんそうこうと、復帰までのゲージ */
-.aid{width:1.25em;height:1.25em;margin-left:6px;vertical-align:-.28em}.aid rect{fill:#f3b48a;stroke:#8a3a12;stroke-width:1.6}.aid .pad{fill:#fff3e6;stroke:#8a3a12;stroke-width:1.2}.aid .dt{stroke:#8a3a12;stroke-width:1.8;stroke-linecap:round}
+:root{--kr:light-dark(#c81e2e,#ff7b86)}.kg{display:inline-block;margin-left:8px;padding:3px 6px;border-radius:4px;background:var(--bg);color:var(--kr);box-shadow:inset 0 0 0 1.5px var(--kr);font-size:12px;font-weight:700;line-height:1.1;vertical-align:.1em}.hero .kg{vertical-align:.35em}.hd{margin-top:8px;font-size:14px;line-height:1.5}
+.card.ht,.list .ht td{background:light-dark(#fbeeec,#3a2830)}.list .ht .on{background:light-dark(#f3dcd9,#4b3039)}
 .hx{display:block;font-size:14px;line-height:1.5}.hx b{color:var(--or)}.hz{display:flex;gap:3px;max-width:210px;margin:3px 0 5px}.hz u{flex:1;max-width:22px;height:9px;border-radius:2px;box-shadow:inset 0 0 0 1.5px var(--or)}.hz .d{background:var(--or)}
 /* 外国籍の選手の国旗 */
 .flag{height:.75em;width:1.125em;margin-left:7px;vertical-align:-.02em;border-radius:2px;box-shadow:0 0 0 1px light-dark(#0b3b4a44,#ffffff55)}
