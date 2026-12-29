@@ -24,7 +24,8 @@ function match(W, note, played) { // played: 番号 → 試合に出た時点の
 /* ---------- シリーズの総括の日 ---------- */
 function review(W) {
   const G = W.G, s = G.season, rkn = C.series(G), people = L8.rosters(G).flat(), tb0 = C.table(G), tb = table(G); CD.note(W, people); SM.note(W, W.last, people);
-  const mvp = MV.choose(W, tb0[0].id); W.leagues.push({ s, champ: tb[0].name, d: W.last, ...(mvp ? { mvp } : {}) }); C.newSeason(G);
+  const mvp = MV.choose(W, tb0[0].id); W.leagues.push({ s, champ: tb[0].name, d: W.last, rank: tb0.map(t => [t.id, t.w, t.l, t.s]), ...(mvp ? { mvp } : {}) }); // rank: 最終順位。順に [チーム, 勝ち, 負け, セットの差]
+  C.newSeason(G);
   return { s, w: 0, mvp, rkn, clubs: CL.review(W, { table: tb0, s }), table: tb, games: [], lg: L8.closing(tb, s) };
 }
 module.exports = { create, run, table };
