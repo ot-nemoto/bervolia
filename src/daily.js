@@ -1,6 +1,6 @@
 // 使い方: node src/daily.js [YYYY-MM-DD]  … 前回の翌日から指定日(省略時は日本時間の今日)まで、1日ずつ進めて保存する。
 // 今日の分が終わっていれば何もしない。実行が飛んだ日は、まとめて追いつく(最大 MAX 日)。
-const fs = require('fs'), path = require('path'), { C, VB } = require('./game.js'), { create, run, table } = require('./day.js'), L8 = require('./league.js'), NM = require('./names.js'), { mix } = require('./people.js'), { migrate } = require('./tokusei.js'), CD = require('./choushi.js'), SR = require('./series.js'), SM = require('./stamina.js'), JP = require('./jump.js'), CT = require('./cast.js'), ONE = require('./one.js'), { seed } = require('./random.js');
+const fs = require('fs'), path = require('path'), { C, VB } = require('./game.js'), { create, run, table } = require('./day.js'), L8 = require('./league.js'), NM = require('./names.js'), { mix } = require('./people.js'), { migrate } = require('./tokusei.js'), CD = require('./choushi.js'), SR = require('./series.js'), SM = require('./stamina.js'), JP = require('./jump.js'), LH = require('./lefty.js'), CT = require('./cast.js'), ONE = require('./one.js'), { seed } = require('./random.js');
 const ROOT = process.env.SHIOMI_DIR || path.join(__dirname, '..'), STATE = path.join(ROOT, 'data/state.json'), OUT = path.join(ROOT, 'site/data'), RPD = path.join(OUT, 'replays'), KEEP = 7, LOG = 30, EV = 60, MAX = 14, DAY = 864e5;
 const jst = () => new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10), plus = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * DAY).toISOString().slice(0, 10);
 // KEEP: 日報と観戦の記録を残す日数。画面で開けるのは最新の日だけだが、更新の前から開いたままのページが前の日を読むので、少し残す / LOG: 選手の1日の記録を残す日数 / EV: 選手の出来事を残す件数(site/app.js の「これまでの歩み」と同じ)
@@ -40,7 +40,7 @@ function main(until = jst()) {
   if (!/^\d{4}-\d\d-\d\d$/.test(until)) throw Error('日付は YYYY-MM-DD で指定してください');
   let W = read(STATE, null); if (W) { ONE.migrate(W); W = names(W); } let d = W && W.last ? plus(W.last, 1) : until, n = 0; if (!W) W = { ...create(process.env.SHIOMI_SEED || 'shiomi'), named: '' };
   // 前の版のデータを直す。今日の分が終わっていて、次の日に進まないときも要る
-  seed(`${W.seed}:特性`); migrate(W); SR.migrate(W); SM.migrate(W); JP.migrate(W); L8.ensure(W); standings(W); if (W.last) baseline(W); if (d > until) console.log(`${W.last} まで進んでいます。今日の分は終わっています。`);
+  seed(`${W.seed}:特性`); migrate(W); SR.migrate(W); SM.migrate(W); JP.migrate(W); L8.ensure(W); LH.migrate(W); standings(W); if (W.last) baseline(W); if (d > until) console.log(`${W.last} まで進んでいます。今日の分は終わっています。`);
   for (; d <= until && n < MAX; d = plus(d, 1), n++) { const day = run(W, d); publish(W, day); console.log(`${d} ${day.no}日目 ${day.lg.head}`); }
   write(path.join(OUT, 'index.json'), summary(W)); write(path.join(OUT, 'league.json'), L8.summary(W)); write(STATE, W); trim(); return n;
 }

@@ -21,16 +21,18 @@ const SEASON = { up: ['胸を張れるシリーズでした。次は追われる
 /* ---------- 記事 ---------- */
 const OPEN = ['{r}第{w}節、{f}は{o}と対戦し、セットカウント{a}対{c}で{v}。', '{f}は{r}第{w}節で{o}と顔を合わせ、{a}対{c}で{v}。', '{o}を相手にした第{w}節。{f}は{a}対{c}で{v}。'];
 const STAR = { L: ['守りの要の{n}は{dg}本の好守でチームを支えた。', 'リベロの{n}が{dg}本を拾い、何度も流れをつないだ。'], S: ['セッターの{n}が{as}本の得点を演出し、攻撃をよく組み立てた。', '{n}のトスから{as}得点が生まれた。'], w: ['活躍が光ったのは{n}。{pt}得点（{st}）を挙げた。', '{n}が{pt}得点（{st}）でチームを引っ張った。', '立役者は{n}。{st}を含む{pt}得点を記録した。'], l: ['敗戦の中でも奮闘したのは{n}。{pt}得点（{st}）を挙げた。', '{n}は{pt}得点（{st}）と気を吐いた。', '{pt}得点（{st}）の{n}の頑張りも、勝利には結びつかなかった。'] };
+// 左利きの選手が8点以上取って一番の活躍をした日は、この文も候補に入れる。毎回にならないように、ふつうの文と混ぜて選ぶ
+const LEFTY = { OP: { w: ['左利きの{n}が、得意のライトで躍動。{pt}得点（{st}）を挙げた。', 'ライトで光ったのは、左利きの{n}。{pt}得点（{st}）でチームを引っ張った。'], l: ['左利きの{n}はライトから攻め続け、{pt}得点（{st}）を挙げたが、届かなかった。'] }, OH: { w: ['左利きには打ちにくいレフトで、{n}が{pt}得点（{st}）と輝いた。', '打ちにくいはずのレフトで、左利きの{n}が{pt}得点（{st}）を挙げた。'], l: ['左利きの{n}は、打ちにくいレフトでも{pt}得点（{st}）と粘った。'] } };
 const NEXT = ['次は{o}（{p}位）と対戦する。', '明日の相手は、{p}位の{o}。', '続く相手は{p}位の{o}だ。'];
 const fill = (t, o) => t.replace(/\{(\w+)\}/g, (_, k) => o[k]);
 const title = (c, id, win, h) => c && c.id === id ? win ? `優勝決定！ ${h}` : `優勝決定！ 黒星も、${c.left ? `残り${c.left}試合を前に` : ''}逃げ切る` : h;
-function match(W, x) { // x: { games, flows, was, now, streak, next, w, rkn, name(pid), role(pid) }
+function match(W, x) { // x: { games, flows, was, now, streak, next, w, rkn, name(pid), role(pid), left(pid) }
   const day = new Set(), out = [];
   for (let id = 0; id < 8; id++) {
     const say = chooser(W, id, day), i = x.games.findIndex(g => g.a === id || g.b === id), g = x.games[i], me = g.a === id ? 0 : 1, foe = me ? g.a : g.b, turn = L => me ? [L[1], L[0]] : L.slice(), flow = x.flows[i].map(f => me ? f.replace(/./g, c => 1 - c) : f), sets = g.sets.map(turn), won = turn(g.won), win = won[0] > won[1];
     const L = g.st[me].map(r => ({ name: x.name(r[0]), role: x.role(r[0]), p: r[0], pt: r[1], kl: r[2], bk: r[3], ace: r[4], dg: r[5], as: r[6] })), best = L[0], ace = L.slice().sort((a, b) => b.pt - a.pt)[0], rank = x.now.indexOf(id) + 1, before = x.was.indexOf(id) + 1, foeRank = x.was.indexOf(foe) + 1, s = x.streak(id), o = short(foe), boss = C.BOSS[id].name.split(' ')[0];
     const A = W8.article({ pick: say, me: short(id), win, sets, won, flow, opp: o, best, ace, streak: s }), lead = [fill(say(OPEN), { r: x.rkn, w: x.w, f: full(id), o, a: won[0], c: won[1], v: win ? '勝利した' : '敗れた' })]; if (A.scene) lead.push(A.scene);
-    const st = [best.kl && `スパイク${best.kl}`, best.bk && `ブロック${best.bk}`, best.ace && `サービスエース${best.ace}`].filter(Boolean).join('、'); const hero = fill(say(STAR[best.role === 'L' ? 'L' : best.role === 'S' && best.pt < 8 ? 'S' : win ? 'w' : 'l']), { ...best, n: best.name, st }); lead.push(hero);
+    const st = [best.kl && `スパイク${best.kl}`, best.bk && `ブロック${best.bk}`, best.ace && `サービスエース${best.ace}`].filter(Boolean).join('、'); const k = best.role === 'L' ? 'L' : best.role === 'S' && best.pt < 8 ? 'S' : win ? 'w' : 'l', hero = fill(say([...STAR[k], ...(best.pt > 7 && x.left(best.p) && LEFTY[best.role] ? LEFTY[best.role][k] : [])]), { ...best, n: best.name, st }); lead.push(hero);
     if (win && x.w > 2 && before - foeRank >= 4) lead.push(`${foeRank}位の${o}を破る、価値ある1勝だ。`);
     const place = x.w > 1 && rank !== before ? `順位は${before}位から${rank}位に${rank < before ? '上がった' : '下がった'}。` : `順位は${rank}位。`; lead.push(place); if (x.champ && x.champ.id === id) lead.push(`${x.rkn}の優勝が決まった。`); const nx = x.next(id); if (nx !== null) lead.push(fill(say(NEXT), { o: short(nx), p: x.now.indexOf(nx) + 1 }));
     out.push({ id, g: i, head: title(x.champ, id, win, A.head), scene: A.scene, star: hero, rank: place, lead, say: say(VOICE[id][win ? 'win' : 'lose']), boss: C.BOSS[id].name });
