@@ -16,5 +16,7 @@ const FLAG = {
   'カナダ': '<path fill="#fff" d="M0 0h30v20H0z"/><path fill="#d80621" d="M0 0h7.5v20H0zM22.5 0H30v20h-7.5zM15 3.5l1.3 2.4 1.5-.7-.6 3.4 1.7-1.7.4 1 2-.3-.8 2 .8.6-3.4 2.6.3 1.2-2.9-.4v3h-.6v-3l-2.9.4.3-1.2-3.4-2.6.8-.6-.8-2 2 .3.4-1 1.7 1.7-.6-3.4 1.5.7z"/>',
   'アメリカ': '<path fill="#fff" d="M0 0h30v20H0z"/><path stroke="#b22234" stroke-width="1.54" d="M0 .77h30M0 3.85h30M0 6.92h30M0 10h30M0 13.08h30M0 16.15h30M0 19.23h30"/><path fill="#3c3b6e" d="M0 0h13v10.77H0z"/><path stroke="#fff" stroke-width="1.1" stroke-linecap="round" stroke-dasharray="0 2.6" d="M1.4 2h11M2.7 4.2h9M1.4 6.4h11M2.7 8.6h9"/>',
   'セルビア': '<path fill="#c6363c" d="M0 0h30v6.72H0z"/><path fill="#0c4076" d="M0 6.67h30v6.72H0z"/><path fill="#fff" d="M0 13.33h30v6.72H0z"/><path fill="#c6363c" stroke="#fff" stroke-width=".7" d="M7 6h6v5.5q0 2.6-3 3.8-3-1.2-3-3.8z"/><path stroke="#fff" stroke-width="1" d="M10 7.2v6.4M7.8 10h4.4"/><path fill="#edb92e" d="M7.6 5.4l-.4-2.4 1.6 1L10 2.4 11.2 4l1.6-1-.4 2.4z"/>',
+  'スペイン': '<path fill="#aa151b" d="M0 0h30v20H0z"/><path fill="#f1bf00" d="M0 5h30v10H0z"/><path fill="#aa151b" d="M7.4 8h3.6v2.6q0 1.6-1.8 2.2-1.8-.6-1.8-2.2z"/>',
+  'アイルランド': '<path fill="#169b62" d="M0 0h10v20H0z"/><path fill="#fff" d="M10 0h10v20H10z"/><path fill="#ff883e" d="M20 0h10v20H20z"/>',
   'ドミニカ共和国': '<path fill="#fff" d="M0 0h30v20H0z"/><path fill="#002d62" d="M0 0h13v8H0zM17 12h13v8H17z"/><path fill="#ce1126" d="M17 0h13v8H17zM0 12h13v8H0z"/><path fill="#3a7d44" d="M13.4 8.6h3.2v1.6q0 1.2-1.6 1.8-1.6-.6-1.6-1.8z"/>'
 };
