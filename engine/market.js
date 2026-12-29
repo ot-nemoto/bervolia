@@ -24,18 +24,24 @@
   /* ---------- 先発決め ---------- */
   // 監督の点数。そのポジションでの総合力に、調子と疲れを足し引きする
   const score = (p, r) => ovr(p, r) + C.lean(p) - C.worn(p) + (p.role === r ? STAY : 0);
-  // けがのない選手の全員から7人を選び、ポジションに割り当てる。7人の点数の合計が一番高い組み合わせにする
+  // 選手 P から7人を選び、ポジションに割り当てる。7人の点数の合計が一番高い組み合わせ [[選手, ポジション], …] を返す。けが人は選ばない。7人に足りなければ null
   // 埋めた人数(ROLE の順)ごとに一番よい組み合わせを残しながら、1人ずつ「使わない・どこかに就ける」を調べる
   const SEATS = ROLE.map(r => SPOT.filter(x => x === r).length);
-  function tidy(G, i) {
-    const T = G.teams[i]; let best = new Map([[ROLE.map(() => 0).join(''), [0, []]]]);
-    for (const p of T.p) {
+  function seven(P) {
+    let best = new Map([[ROLE.map(() => 0).join(''), [0, []]]]);
+    for (const p of P) {
       if (p.hurt) continue; const v = ROLE.map(r => score(p, r)), next = new Map(best);
       for (const [key, [sum, L]] of best) ROLE.forEach((r, j) => { if (+key[j] >= SEATS[j]) return; const k = key.slice(0, j) + (+key[j] + 1) + key.slice(j + 1); if (!next.has(k) || next.get(k)[0] < sum + v[j]) next.set(k, [sum + v[j], [...L, [p, r]]]); });
       best = next;
     }
-    const L = best.get(SEATS.join(''))[1], on = new Set(L.map(x => x[0])), rest = T.p.filter(p => !on.has(p));
-    for (const p of rest) delete p.role; for (const [p, r] of L) p.role = r;
+    const x = best.get(SEATS.join('')); return x ? x[1] : null;
+  }
+  // 控え(p.sub)。先発のほかの元気な選手から、先発と同じ選び方で7人を選ぶ。残りはベンチ外。試合の途中の交代はないので、画面で分けるためだけに使う
+  function bench(P) { for (const p of P) delete p.sub; const L = seven(P); for (const p of L ? L.map(x => x[0]) : P.filter(p => !p.hurt)) p.sub = 1; }
+  // 先発を決める。けがのない選手の全員から選ぶ
+  function tidy(G, i) {
+    const T = G.teams[i], L = seven(T.p), on = new Set(L.map(x => x[0])), rest = T.p.filter(p => !on.has(p));
+    bench(rest); for (const p of rest) delete p.role; for (const [p, r] of L) { p.role = r; delete p.sub; }
     // 同じポジションの2人は、前と同じ側に置く(並びの順のまま)
     T.p = [...SPOT.map(r => L.splice(L.findIndex(x => x[1] === r), 1)[0][0]), ...rest];
   }
@@ -47,5 +53,5 @@
   const AIL = [[.7, 1, 3, ['太ももの打撲', '突き指', '腰の張り']], [.25, 4, 7, ['足首のねんざ', '肩の炎症', 'ひざの炎症']], [.05, 8, 14, ['ふくらはぎの肉離れ', '太ももの肉離れ', '足首の重いねんざ']]];
   const injure = (G, p) => { let r = R(); const [, a, b, L] = AIL.find(x => (r -= x[0]) < 0) || AIL[0]; p.hurt = Math.min(ri(a, b), C.rounds(G) - G.mi); p.ail = [C.pick(L), p.hurt]; };
   C.daily = G => { for (const { p: P } of G.teams) { const well = P.filter(p => !p.hurt); for (const p of P) if (p.hurt && --p.hurt <= 0) C.heal(p); if (G.mi) for (const p of well) if (R() < HURT && P.filter(q => !q.hurt).length > 7) injure(G, p); } };
-  Object.assign(C, { STAY, HURT, AIL, put, tidy, score });
+  Object.assign(C, { STAY, HURT, AIL, put, tidy, bench, score });
 })(typeof module !== 'undefined' ? require('./club.js') : CLUB, typeof module !== 'undefined' ? require('./engine.js') : VB);

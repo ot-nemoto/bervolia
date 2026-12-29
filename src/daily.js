@@ -40,7 +40,7 @@ function main(until = jst()) {
   if (!/^\d{4}-\d\d-\d\d$/.test(until)) throw Error('日付は YYYY-MM-DD で指定してください');
   let W = read(STATE, null); if (W) { ONE.migrate(W); W = names(W); } let d = W && W.last ? plus(W.last, 1) : until, n = 0; if (!W) W = { ...create(process.env.SHIOMI_SEED || 'shiomi'), named: '' };
   // 前の版のデータを直す。今日の分が終わっていて、次の日に進まないときも要る
-  seed(`${W.seed}:特性`); migrate(W); SR.migrate(W); SM.migrate(W); JP.migrate(W); L8.ensure(W); LH.migrate(W); standings(W); if (W.last) baseline(W); if (d > until) console.log(`${W.last} まで進んでいます。今日の分は終わっています。`);
+  seed(`${W.seed}:特性`); migrate(W); SR.migrate(W); SM.migrate(W); JP.migrate(W); L8.ensure(W); LH.migrate(W); if (W.last) CD.start(W, W.last); for (const T of W.G.teams) if (!T.p.some(p => p.sub)) C.bench(T.p.slice(7)); standings(W); if (W.last) baseline(W); if (d > until) console.log(`${W.last} まで進んでいます。今日の分は終わっています。`);
   for (; d <= until && n < MAX; d = plus(d, 1), n++) { const day = run(W, d); publish(W, day); console.log(`${d} ${day.no}日目 ${day.lg.head}`); }
   write(path.join(OUT, 'index.json'), summary(W)); write(path.join(OUT, 'league.json'), L8.summary(W)); write(STATE, W); trim(); return n;
 }
