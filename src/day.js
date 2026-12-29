@@ -1,5 +1,5 @@
 // 1日を進める。W: 保存する世界の状態 { G, ... }。戻り値: その日の記事のデータ。8チームすべてを同じ手順で動かす
-const { C } = require('./game.js'), { seed } = require('./random.js'), L8 = require('./league.js'), CL = require('./clubs.js'), PP = require('./paper.js'), PE = require('./people.js'), TK = require('./tokusei.js'), CD = require('./choushi.js'), SM = require('./stamina.js');
+const { C } = require('./game.js'), { seed } = require('./random.js'), L8 = require('./league.js'), CL = require('./clubs.js'), PP = require('./paper.js'), PE = require('./people.js'), TK = require('./tokusei.js'), CD = require('./choushi.js'), SM = require('./stamina.js'), MV = require('./mvp.js');
 
 function create(name) { // 新しい世界
   seed(`${name}:はじまり`); const G = C.fresh(); PE.mix(G, name); const W = { cast: { d: '' }, stay: 1, res: 1, free: 1, sta: 1, jmp: 1, sr: 1, mix: { d: '', m: [] }, bg: 1, v: 1, seed: name, no: 0, last: '', seq: 0, G, leagues: [] }; L8.ensure(W); return W;
@@ -24,7 +24,7 @@ function match(W, note, played) { // played: 番号 → 試合に出た時点の
 /* ---------- シリーズの総括の日 ---------- */
 function review(W) {
   const G = W.G, s = G.season, rkn = C.series(G), people = L8.rosters(G).flat(), tb0 = C.table(G), tb = table(G); CD.note(W, people); SM.note(W, W.last, people);
-  W.leagues.push({ s, champ: tb[0].name, d: W.last }); C.newSeason(G);
-  return { s, w: 0, rkn, clubs: CL.review(W, { table: tb0, s }), table: tb, games: [], lg: L8.closing(tb, s) };
+  const mvp = MV.choose(W, tb0[0].id); W.leagues.push({ s, champ: tb[0].name, d: W.last, ...(mvp ? { mvp } : {}) }); C.newSeason(G);
+  return { s, w: 0, mvp, rkn, clubs: CL.review(W, { table: tb0, s }), table: tb, games: [], lg: L8.closing(tb, s) };
 }
 module.exports = { create, run, table };

@@ -6,8 +6,9 @@ const el = () => ({ innerHTML: '', textContent: '', dataset: {}, style: { setPro
   try {
     // 今の名簿と、新しい世界で出ることのある国の、すべてに国旗がある
     { const FLAG = new Function(read(path.join(site, 'flag.js')) + 'return FLAG;')(), N = [...[...require('../src/cast.js').BASE.values()].map(b => b.nat).filter(Boolean), ...require('../src/people.js').ABROAD.map(x => x.nat)]; A.ok(N.length); for (const n of N) A.ok(FLAG[n], `${n} の国旗がない`); }
-    for (const d of ['2027-01-01', '2027-01-29']) execFileSync('node', [path.join(__dirname, '../src/daily.js'), d], { stdio: 'pipe', env: { ...process.env, SHIOMI_DIR: dir, SHIOMI_SEED: 'pages' } });
-    for (const innerWidth of [320, 390, 768, 1200]) {
+    const go = d => execFileSync('node', [path.join(__dirname, '../src/daily.js'), d], { stdio: 'pipe', env: { ...process.env, SHIOMI_DIR: dir, SHIOMI_SEED: 'pages' } }); for (const d of ['2027-01-01', '2027-01-15']) go(d);
+    // 試合の日を4つの幅で見てから、シリーズの総括の日(29日目)まで進めて、もう一度見る
+    for (const [innerWidth, rev] of [[320], [390], [768], [1200], [390, '2027-01-29'], [1200, '2027-01-29']]) { if (rev) go(rev);
       const got = {}, $ = s => got[s] = got[s] || el(), noop = () => { }, location = { hash: '' };
       const X = vm.createContext({ console, Date, location, innerWidth, innerHeight: 900, scrollTo: noop, addEventListener: noop, matchMedia: () => ({ matches: false }), history: { state: null, scrollRestoration: '' }, localStorage: { getItem: () => null, setItem: noop },
         document: { querySelector: $, querySelectorAll: () => [], addEventListener: noop, documentElement: el(), createElement: el, title: '' },
@@ -16,6 +17,8 @@ const el = () => ({ innerHTML: '', textContent: '', dataset: {}, style: { setPro
       const L = JSON.parse(read(path.join(dir, 'site/data/league.json'))), ps = L.teams.flatMap(t => t.players);
       const open = async h => { location.hash = '#' + h; await X.show(); const m = $('#main').innerHTML; A.ok(m && !/見つかりませんでした|読み込めませんでした/.test(m), `${h || 'リーグ'} のページが作れない（幅${innerWidth}）`); A.ok(!/undefined|NaN|\[object/.test(m), `${h || 'リーグ'} のページに値の抜けがある（幅${innerWidth}）`); return m; };
       A.match(await open(''), /class="wake"/); for (const h of ['players', 'teams', 'guide', ...L.teams.flatMap((_, i) => ['t/' + i, 's/' + i])]) await open(h);
+      // MVP: 総括の日の枠と「これまでの優勝」、選んだ選手のページだけに出る
+      if (rev) { const x = JSON.parse(read(path.join(dir, 'site/data/index.json'))).leagues[0].mvp, name = ps.find(p => p.id === x.p).name, h = await open(''); A.match(h, new RegExp(`class="mvp">[\\s\\S]*?${name}[\\s\\S]*?${x.st[1] ? x.st[1] + '得点' : '好守' + x.st[5]}`)); A.match(h, new RegExp(`class="who mvr">[\\s\\S]*?${name}`)); for (const p of ps) A.equal(/第1シリーズ MVP/.test(await open('p/' + p.id)), p.id === x.p, p.name); } else A.ok(!/class="mvp"|MVP/.test(await open('')));
       // 監督の絵は、そのチームのものが出る
       for (const t of L.teams) for (const [h, k] of [['t/', 'b'], ['s/', 'f']]) A.match(await open(h + t.id), new RegExp(`data-boss="${t.id}" aria-label="${t.boss}監督の絵を大きく見る"><img src="art/c${t.id}-${k}\\.webp`), t.name);
       // 選手のページ: ステータスは基本の値と特性の分に分かれ、足すと元の能力になる
