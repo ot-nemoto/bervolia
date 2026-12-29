@@ -82,8 +82,6 @@ const VB = (() => {
   // 高さの効果: 高さは 身長+(ジャンプ-60)cm。178cmを基準に、1cmごとにスパイク0.3・ブロック0.45。o: 試合の平均と基準との差(M.ok.jmp)
   const SPIKE = 4; // 疲れが入ると守りが有利になるので、スパイクの決定率が元と同じになるように足す
   const HT = { atk: .3, blk: .45 }, tall = (p, k, o = 0) => HT[k] ? (p.h + (p.jmp ?? 60) - 60 - o - 178) * HT[k] : 0;
-  // 利き手の効果: 左利き(p.lh)は、ライト側(ライトと、オポジットのバックアタック)から打つと打つ力が上がり、レフトからだと下がる。s: 打つ選手のスロット
-  const HAND = 3, hand = (p, lane, s) => !p.lh ? 0 : lane === 'R' || lane === 'B' && s === 3 ? HAND : lane === 'L' ? -HAND : 0;
   const TOSS = .5, SETTER = 84.3, LIFT = 4.8; // トス1あたり、打つ力に足す数 / 平均的なセッターのトス / そのとき打つ力に足す数
   const CHEER = { up: .2, calm: .7 }; // ムードメーカー: 全員に足す数 / 続けて取られたときの落ち込みを何倍にするか
   let MOOD = [false, false]; // ムードメーカーがコートにいるか(ラリーごとに更新)
@@ -157,7 +155,7 @@ const VB = (() => {
         push({ side, by: s, act: 'set', to: W(side, hit[0], hit[1], 2.95), h: lane === 'Q' ? .35 : g === 1 ? 2.1 : lane === 'B' ? 1.3 : 1.5, d: lane === 'Q' ? .5 : g === 1 ? 1.25 : 1, F: { [side]: form(M, side, 'attack', { [s]: sp, [hs]: hit }), [o]: FO }, block: { side: o, s: bl }, lane, g, mb: qf.m,
           say: `${setter.name}のトスは${LANE[lane]}${lane === 'Q' ? '！' : 'へ'}`, term: { L: 'left', Q: 'quick', R: 'right', B: 'back' }[lane] });
         // 打つ
-        const pow = SPIKE + eff(M, side, hp, 'atk') + LIFT + (eff(M, side, setter, 'set') - SETTER) * TOSS + (has(setter, 'brain') ? [0, -8, -.5, 4.3] : [0, -11, -2, 4])[g] + { L: 0, Q: 5, R: 0, B: -3 }[lane] + hand(hp, lane, hs) + (lane === 'Q' && has(hp, 'quick') ? 7 : lane === 'B' && has(hp, 'back') ? 9 : 0);
+        const pow = SPIKE + eff(M, side, hp, 'atk') + LIFT + (eff(M, side, setter, 'set') - SETTER) * TOSS + (has(setter, 'brain') ? [0, -8, -.5, 4.3] : [0, -11, -2, 4])[g] + { L: 0, Q: 5, R: 0, B: -3 }[lane] + (lane === 'Q' && has(hp, 'quick') ? 7 : lane === 'B' && has(hp, 'back') ? 9 : 0);
         const bv = bl.length ? bl.reduce((a, b) => a + eff(M, o, P(o, b), 'blk') + (laneG && has(P(o, b), 'read') ? 9 : 0), 0) / bl.length + (bl.length - 1) * 7 : 40;
         const backs = [oq.l, oq.b, front(M.t[o], 0) ? 3 : 0], dv = backs.reduce((a, b) => a + eff(M, o, P(o, b), 'rec'), 0) / 3;
         const pBlk = bl.length ? clamp(.075 + (bv - pow) / 260 + (laneG ? .04 : 0), .015, .3) : 0, pErr = clamp(.075 + (g === 1 ? .035 : 0) + hp.f * .04 - (hp.atk - M.ok.atk - 65) / 600, .03, .2);
@@ -198,6 +196,6 @@ const VB = (() => {
     return res;
   }
   function timeout(M, side) { const t = M.t[side]; if (!t.to) return false; t.to--; M.run = 0; t.p.forEach(p => p.f = Math.max(0, p.f - .1)); M.t[1 - side].p.forEach(p => p.f = Math.max(0, p.f - .05)); return true; }
-  return { tall, HAND, hand, winner, nextSet, TRAIT, BORN, has, fits, CLUBS, ROLES, LANE, mk, match, rally, timeout, who, front, posOf, form, W, guardOf, find };
+  return { tall, winner, nextSet, TRAIT, BORN, has, fits, CLUBS, ROLES, LANE, mk, match, rally, timeout, who, front, posOf, form, W, guardOf, find };
 })();
 if (typeof module !== 'undefined') module.exports = VB;
