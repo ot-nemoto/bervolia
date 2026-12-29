@@ -2,7 +2,7 @@
 const { C } = require('./game.js'), { seed } = require('./random.js'), L8 = require('./league.js'), CL = require('./clubs.js'), PP = require('./paper.js'), PE = require('./people.js'), TK = require('./tokusei.js'), CD = require('./choushi.js'), SM = require('./stamina.js');
 
 function create(name) { // 新しい世界
-  seed(`${name}:はじまり`); const G = C.fresh(); PE.mix(G, name); const W = { cast: { d: '' }, stay: 1, res: 1, free: 1, sta: 1, sr: 1, mix: { d: '', m: [] }, bg: 1, v: 1, seed: name, no: 0, last: '', seq: 0, G, leagues: [] }; L8.ensure(W); return W;
+  seed(`${name}:はじまり`); const G = C.fresh(); PE.mix(G, name); const W = { cast: { d: '' }, stay: 1, res: 1, free: 1, sta: 1, jmp: 1, sr: 1, mix: { d: '', m: [] }, bg: 1, v: 1, seed: name, no: 0, last: '', seq: 0, G, leagues: [] }; L8.ensure(W); return W;
 }
 const table = G => C.table(G).map(t => ({ name: t.name, w: t.w, l: t.l, s: t.s }));
 
