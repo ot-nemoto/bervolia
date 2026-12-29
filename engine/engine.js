@@ -91,6 +91,8 @@ const VB = (() => {
     if (has(p, 'slow')) b += isEarly(M) ? -4 : 2.5; if (isLate(M)) b += (has(p, 'clutch') ? 5 : 0) - (has(p, 'nerv') ? 5 : 0); // 両方持つと、打ち消し合う
     return (p[k] + tall(p, k, M.ok.jmp) - M.ok[k]) * (1 - p.f * .22) + run * .9 + b + (MOOD[side] ? CHEER.up : 0);
   };
+  // ジャンプサーブ(mode は power): サーブとジャンプが高い選手だけが、rate の割合で打つ(残りは弱点を狙う)。ミスは増えるが、威力に up と、ジャンプが jmp を1超えるごとに high を足す。条件をぎりぎり満たす選手でも、点を取る割合が「弱点を狙う」を下回らない強さにしている
+  const JS = { srv: 65, jmp: 60, rate: .5, up: 21, high: .1 }, jumper = p => Math.round(p.srv) >= JS.srv && Math.round(p.jmp) >= JS.jmp; // 画面に出す能力(四捨五入)で決める
   const add = (p, k, v = 1) => p.st[k] = (p.st[k] || 0) + v;
   const tire = (p, v) => p.f = Math.min(1, p.f + v);
 
@@ -117,15 +119,15 @@ const VB = (() => {
     const push = o => { steps.push(o); return o; };
     const end = (win, say, term, call) => ({ win, say, term, call });
     const go = () => {
-      const s0 = M.t[A].rot[0], sv = P(A, s0), mode = T[A].serve, rq = find(M, B);
+      const s0 = M.t[A].rot[0], sv = P(A, s0), mode = T[A].serve === 'aim' && sv.js && R() < JS.rate ? 'power' : T[A].serve, rq = find(M, B);
       const F0 = { [A]: form(M, A, 'home', { [s0]: [-.7, 7] }), [B]: form(M, B, 'receive') };
-      const power = eff(M, A, sv, 'srv') + { safe: -9, power: 12, aim: 0 }[mode] + (has(sv, 'ace') ? 3 : 0), pe = clamp({ safe: .035, power: .16, aim: .085 }[mode] - (sv.srv - M.ok.srv - 60) / 500, .015, .25) * (has(sv, 'ace') ? .55 : 1);
+      const power = eff(M, A, sv, 'srv') + { safe: -9, power: JS.up + (sv.jmp - JS.jmp) * JS.high, aim: 0 }[mode] + (has(sv, 'ace') ? 3 : 0), pe = clamp({ safe: .035, power: .16, aim: .085 }[mode] - (sv.srv - M.ok.srv - 60) / 500, .015, .25) * (has(sv, 'ace') ? .55 : 1);
       const ps = [rq.f, rq.l, rq.b]; let r = ps[R() * 3 | 0];
       if (mode === 'aim' && R() < .75) r = ps.slice().sort((a, b) => P(B, a).rec - P(B, b).rec)[0];
       add(sv, 'sv');
       const base = F0[B][r], land = [base[0] + N() * .5, clamp(base[1] + N() * .6, .6, 8.4)];
       const srvStep = push({ side: A, by: s0, act: 'serve', mode, from: W(A, -.7, 7, 2.6), to: null, h: mode === 'power' ? .7 : 1.6, d: mode === 'power' ? .8 : 1.1, F: { [A]: form(M, A, 'defend', { [s0]: [-.3, 7] }), [B]: form(M, B, 'receive', { [r]: land }) }, F0,
-        say: `${sv.name}のサーブ${{ safe: '。確実に入れる', power: '。強く打ち込む！', aim: '。弱点を狙う' }[mode]}`, term: 'serve' });
+        say: `${sv.name}の${{ safe: 'サーブ。確実に入れる', power: 'ジャンプサーブ！', aim: 'サーブ。弱点を狙う' }[mode]}`, term: mode === 'power' ? 'jserve' : 'serve' });
       if (R() < pe) { M.t[A].err++; add(sv, 'se'); const net = R() < .45; srvStep.to = net ? W(A, 8.95, 5, 1.2) : W(B, -1.4, land[1], 0); srvStep.F[B] = form(M, B, 'receive');
         return end(B, `サーブミス。${net ? 'ネットにかかった' : 'エンドラインを越えた'}`, 'serveErr', 'サーブミス'); }
       const rp = P(B, r); add(rp, 'rc'); srvStep.to = W(B, land[0], land[1], .8);
@@ -196,6 +198,6 @@ const VB = (() => {
     return res;
   }
   function timeout(M, side) { const t = M.t[side]; if (!t.to) return false; t.to--; M.run = 0; t.p.forEach(p => p.f = Math.max(0, p.f - .1)); M.t[1 - side].p.forEach(p => p.f = Math.max(0, p.f - .05)); return true; }
-  return { tall, winner, nextSet, TRAIT, BORN, has, fits, CLUBS, ROLES, LANE, mk, match, rally, timeout, who, front, posOf, form, W, guardOf, find };
+  return { JS, jumper, tall, winner, nextSet, TRAIT, BORN, has, fits, CLUBS, ROLES, LANE, mk, match, rally, timeout, who, front, posOf, form, W, guardOf, find };
 })();
 if (typeof module !== 'undefined') module.exports = VB;
