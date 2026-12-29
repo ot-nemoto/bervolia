@@ -104,3 +104,4 @@ select{font:inherit;font-weight:700;color:inherit;background:var(--bg);border:2p
 .mvp{display:grid;grid-template-columns:128px 1fr;gap:16px;align-items:center;background:var(--field);border-radius:12px;padding:16px;border-left:6px solid var(--ye)}.mvp h2{font-size:24px;margin:8px 0 4px}.mvp p{line-height:1.6}.mvp .mw{font-weight:700;margin-top:6px}
 .mt{display:inline-block;background:var(--ye);color:#0b3b4a;font-weight:900;font-size:14px;border-radius:6px;padding:2px 10px}.hero .mt{margin:6px 0 4px}.mvr{margin-top:8px}.mvr small{color:var(--soft)}
 @media(min-width:600px){.mvp{grid-template-columns:168px 1fr;gap:24px;padding:20px}.mvp h2{font-size:30px}}
+.fr{display:grid;justify-items:center;gap:5px}.ps{width:34px;padding:3px 0;border-radius:4px;background:var(--ink);color:var(--bg);font:700 15px/1 "Barlow Condensed","Arial Narrow",sans-serif;letter-spacing:.04em;text-align:center}
