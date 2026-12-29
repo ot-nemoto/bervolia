@@ -7,8 +7,9 @@ const CLUB = ((VB) => {
   const SK = ['atk', 'blk', 'srv', 'rec', 'set', 'sta', 'jmp']; // sta: スタミナ。試合の計算には使わず、体力の最大を決める(src/stamina.js) / jmp: ジャンプ。身長に足して、スパイクとブロックの高さになる(VB.tall)。増やすときは後ろに足す
   const WT = { S: { set: .5, rec: .15, srv: .15, blk: .1, atk: .1 }, OH: { atk: .4, rec: .3, srv: .15, blk: .15 }, MB: { blk: .45, atk: .35, srv: .2 }, OP: { atk: .5, blk: .25, srv: .25 }, L: { rec: .85, set: .15 } };
   const ROLE = Object.keys(WT), SPOT = [...VB.ROLES, 'L'];
-  // 監督の判断に使う総合力。ポジション r で使ったときの、能力値に高さ(身長とジャンプ)の分を足した値
-  const ovr = (p, r) => Object.entries(WT[r]).reduce((a, [k, w]) => a + (p[k] + VB.tall(p, k)) * w, 0);
+  const LEFT = { OP: .5, OH: -.3 }; // 左利きの補正(VB.HAND)を、監督の点数に入れる割合。そのポジションで打つ仕事の重み。OH はレフトのほかに、中央のバックアタックも打つので少し小さい
+  // 監督の判断に使う総合力。ポジション r で使ったときの、能力値に高さ(身長とジャンプ)と利き手の分を足した値
+  const ovr = (p, r) => Object.entries(WT[r]).reduce((a, [k, w]) => a + (p[k] + VB.tall(p, k)) * w, 0) + (p.lh ? (LEFT[r] || 0) * VB.HAND : 0);
   const rollTrait = role => pick(VB.fits(role));
 
   /* ---------- 能力の割り振り ---------- */
