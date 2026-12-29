@@ -16,6 +16,8 @@ const MOTION = (() => {
     block: [[-.5, BASE.net], [-.38, [.6, .16, .2, .02, .26, .04, -.18, .05, .2, .05]], [-.2, [.88, .02, .16, .46, .22, .46, -.08, .02, .06, 0]], [0, [.88, .06, .2, .55, .27, .53, -.12, .06, .02, .02]], [.16, [.88, .06, .18, .5, .25, .48, -.1, .06, .04, .03]], [.36, [.8, .1, .2, .16, .26, .16, -.12, .05, .14, .05]], [.45, [.64, .2, .2, .02, .26, .02, -.18, .05, .2, .05]], [.7, BASE.net]],
     dig: [[-.42, BASE.def], [-.16, [.58, .5, .4, -.34, .43, -.33, -.26, .05, .3, .05]], [0, [.62, .46, .46, -.27, .48, -.26, -.26, .05, .28, .05]], [.16, [.74, .28, .52, -.08, .53, -.06, -.22, .05, .24, .05]], [.5, BASE.idle]],
     set: [[-.4, BASE.idle], [-.18, [.72, .04, .08, .24, .16, .24, -.12, .05, .16, .05]], [0, [.8, .02, .08, .4, .18, .4, -.12, .05, .16, .05]], [.12, [.89, -.02, .1, .57, .18, .56, -.1, .04, .12, .03]], [.34, [.86, .05, .16, .3, .22, .28, -.12, .05, .14, .05]], [.6, BASE.idle]],
+    // ツーアタック: 両手でトスの形を作り、当たる瞬間に前の手だけで押し出す
+    two: [[-.42, [.66, .22, .1, -.2, .2, -.22, -.24, .05, .24, .05]], [-.3, [.6, .24, .06, -.1, .16, -.14, -.2, .05, .24, .05]], [-.12, [.88, -.02, .1, .44, .18, .46, -.12, .04, .08, .02]], [0, [.88, .08, .02, .22, .34, .46, -.18, .1, .04, .06]], [.12, [.88, .2, -.04, -.1, .44, .2, -.14, .1, .08, .06]], [.36, land], [.66, BASE.idle]],
     dive: [[-.3, [.6, .6, .3, -.3, .38, -.26, -.36, .05, .34, .05]], [-.12, [.44, 1.05, .44, -.16, .5, -.1, -.6, .06, .1, .05]], [0, [.3, 1.36, .5, -.12, .54, -.04, -.78, .22, -.7, .1]], [.2, [.17, 1.5, .52, -.08, .56, -.03, -.84, .14, -.8, .07]], [.5, [.16, 1.45, .4, -.12, .46, -.1, -.84, .07, -.78, .06]], [.85, [.46, .95, .2, -.5, .26, -.5, -.4, .05, .12, .05]], [1.15, BASE.idle]],
     serve: [[-1.15, [.84, .06, .34, -.16, .2, -.3, -.12, .05, .16, .05]], [-.85, [.78, .12, .34, -.2, .12, -.3, -.16, .05, .2, .05]], [-.66, [.88, -.04, .28, .42, -.2, 0, -.2, .05, .2, .05]], [-.2, [.86, -.24, .28, .46, -.3, .22, -.26, .05, .22, .05]], [0, [.87, .08, .16, -.04, .12, .56, -.24, .07, .22, .05]], [.14, [.84, .34, 0, -.34, .42, -.2, -.16, .1, .26, .05]], [.5, BASE.idle]]
   };
@@ -38,7 +40,7 @@ const MOTION = (() => {
     const go = (d, j, t0, t1, x, y, e) => { const T = TR[d][j], a = at(T, t0); if (dist(a, x, y) < .06 && e !== 'lin') return; T.seg = T.seg.filter(q => q.t0 < t0); T.seg.push({ t0, t1: Math.max(t1, t0 + .05), x0: a.x, y0: a.y, x1: x, y1: y, e }); };
     const jumpH = p => (.46 + (p.atk - 50) * .004) * (1 - (p.f || 0) * .3) * (1 + (p.mo || 0) * .02); // 疲れると跳躍が落ちる
     const act = (d, j, k, t, o = {}) => TR[d][j].act.push({ k, t, h: 0, ...o });
-    const approach = (d, j, k, c, bx, by, from) => { const p = who(d, j), h = jumpH(p), s = size(d, j), tt = Math.sqrt(2 * h / G), D = dir(d), x = bx - D * HAND.spike.x * s, a0 = Math.max(from, c - tt - .85); go(d, j, a0, c - tt, x - D * .32, by, 'acc'); go(d, j, c - tt, c + tt, x + D * .3, by, 'lin'); act(d, j, k, c, { h }); return HAND.spike.y * s + h; };
+    const approach = (d, j, k, c, bx, by, from) => { const p = who(d, j), h = jumpH(p), s = size(d, j), tt = Math.sqrt(2 * h / G), D = dir(d), x = bx - D * HAND[k].x * s, a0 = Math.max(from, c - tt - .85); go(d, j, a0, c - tt, x - D * .32, by, 'acc'); go(d, j, c - tt, c + tt, x + D * .3, by, 'lin'); act(d, j, k, c, { h }); return HAND[k].y * s + h; };
 
     // サーブ前: 立ち位置へ。強打は助走つきジャンプサーブ
     const S = n[0], jump = S.mode === 'power', w0 = VB.W(S.side, WAIT, 7), T0 = TR[S.side][S.by]; if (!start(S.side, S.by)) { T0.x = w0.x; T0.y = w0.y; }
@@ -55,7 +57,7 @@ const MOTION = (() => {
       let fk = null;
       if (s.act === 'set' && s.lane !== 'Q' && s.g === 3 && s.mb !== nx.by && s.mb !== s.by && !(n[i - 1] && n[i - 1].by === s.mb)) { fk = s.mb; busy.add(key(s.side, fk)); const c = VB.W(s.side, 8.3, 4.6); approach(s.side, fk, 'fake', t0 + .42, c.x, c.y, st[i - 1] + .3); } // ミドルのおとり
       // 届かないボールに飛び込む選手
-      let diver = -1; if (floor && s.act !== 'dig') { const A = TR[L].map((T, j) => [j, at(T, t0)]).filter(([j]) => !TR[L][j].act.some(a => (a.k === 'block' || a.k === 'spike' || a.k === 'fake') && a.t > t0 - .5)).map(([j, p]) => [j, p, dist(p, s.to.x, s.to.y)]).sort((a, b) => a[2] - b[2])[0];
+      let diver = -1; if (floor && s.act !== 'dig') { const A = TR[L].map((T, j) => [j, at(T, t0)]).filter(([j]) => !TR[L][j].act.some(a => (a.k === 'block' || a.k === 'spike' || a.k === 'two' || a.k === 'fake') && a.t > t0 - .5)).map(([j, p]) => [j, p, dist(p, s.to.x, s.to.y)]).sort((a, b) => a[2] - b[2])[0];
         if (A) { const [j, p, q] = A; diver = j; busy.add(key(L, j)); const f = Math.abs(s.to.x - p.x) > .3 ? Math.sign(s.to.x - p.x) : dir(L);
           if (q > .8 && q < 3.6) { const m = Math.min(Math.max(0, q - .85), s.d * 4.6) / q; go(L, j, t0 + .05, t1, p.x + (s.to.x - p.x) * m, p.y + (s.to.y - p.y) * m, 'acc'); act(L, j, 'dive', t1, { face: f, miss: true }); } else if (q <= .8) act(L, j, 'dig', t1 + .04, { miss: true }); } }
       // 一般の移動
@@ -67,13 +69,14 @@ const MOTION = (() => {
       // 次にボールへ触る選手
       if (!nx) return; const d = nx.side, j = nx.by, D = dir(d), z = size(d, j), T = TR[d][j];
       if (nx.act === 'spike') { s.to.z = approach(d, j, 'spike', t1, s.to.x, s.to.y, i ? st[i - 1] + .32 : 0) + .06; }
+      if (nx.act === 'two') { s.to.z = approach(d, j, 'two', t1, s.to.x, s.to.y, t0 + .06) + .06; }
       if (nx.act === 'set') { s.to.z = HAND.set.y * z + .14; const x = s.to.x - D * HAND.set.x * z, b = t0 + .06, q = dist(at(T, b), x, s.to.y); go(d, j, b, Math.min(t1 - .1, b + Math.max(.4, q / 4.4)), x, s.to.y); act(d, j, 'set', t1); }
-      if (nx.act === 'dig') { const hard = s.act === 'spike', p = at(T, t0 + .08), q = dist(p, s.to.x, s.to.y), dive = hard && q > 1.25, k = dive ? 'dive' : 'dig', f = dive && Math.abs(s.to.x - p.x) > .5 ? Math.sign(s.to.x - p.x) : D;
+      if (nx.act === 'dig') { const hard = s.act === 'spike', p = at(T, t0 + .08), q = dist(p, s.to.x, s.to.y), dive = hard && (q > 1.25 || nx.sup), k = dive ? 'dive' : 'dig', f = dive && Math.abs(s.to.x - p.x) > .5 ? Math.sign(s.to.x - p.x) : D;
         s.to.z = HAND[k].y * z + .1; const x = s.to.x - f * HAND[k].x * z; go(d, j, t0 + .08, Math.max(t0 + .3, t1 - (hard ? .02 : .2)), x, s.to.y, dive ? 'acc' : ''); act(d, j, k, t1, { face: f }); }
       if (nx.act === 'block') { s.to.z = 2.75; }
     });
-    // 相手のコートへ入るサーブは、ネットの上を通るように、山の高さを足りない分だけ上げる
-    { const b = S.from, u = (9 - b.x) / (S.to.x - b.x); if (u > 0 && u < 1) S.h = Math.max(S.h, (NET + .15 - b.z - (S.to.z - b.z) * u) / (4 * u * (1 - u))); }
+    // 相手のコートへ入るサーブとツーアタックは、ネットの上を通るように、山の高さを足りない分だけ上げる
+    n.forEach((s, i) => { if (i && s.act !== 'two') return; const b = i ? n[i - 1].to : s.from, u = (9 - b.x) / (s.to.x - b.x); if (u > 0 && u < 1) s.h = Math.max(s.h, (NET + .15 - b.z - (s.to.z - b.z) * u) / (4 * u * (1 - u))); });
     // 得点後: 勝った側は中央に集まる
     TR[r.win].forEach((T, j) => { const a = j / 6 * 6.28, c = VB.W(r.win, 5 + Math.cos(a) * .95, 4.6 + Math.sin(a) * 1.15), dv = T.act.find(x => x.k === 'dive' && x.t > end - 1), b = end + (dv ? 1 : .22 + (j % 3) * .08); go(r.win, j, b, b + Math.max(.4, dist(at(T, b), c.x, c.y) / 4), c.x, c.y); });
     return { TR, st, end, jump, lead };
