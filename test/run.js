@@ -174,6 +174,16 @@ try {
     A.equal(C.lap(W.G), 9);
     // ページのデータ: シリーズの終わりをまたいで書き出せる
     const o = tmp(); try { for (const x of ['2027-01-01', '2027-01-14', '2027-01-28', '2027-01-30']) day(o, x); const I = J(o, 'site/data/index.json'); A.equal(I.days[28].kind, 'review'); A.equal(I.days[29].s, 2); A.equal(I.leagues.length, 1); for (const x of I.days) { const p = J(o, `site/data/days/${x.d}.json`).paper; A.ok(p.big && p.sub && p.lead.length > 2 && p.say.length); A.ok(!/undefined|NaN|\{\w\}/.test(JSON.stringify(p))); } } finally { fs.rmSync(o, { recursive: true }); } }
+  // MVP: 優勝チームから、半分以上に先発した選手が1人。記録が14節に満たないシリーズは、なし。保存されるのは選手の番号と成績だけ
+  { const { create, run, table } = require('../src/day.js'), { plus } = require('../src/daily.js'), MV = require('../src/mvp.js'), { VB } = require('../src/game.js');
+    // 記録は、試合ごとに先発の7人×8チーム。cut 日目までの記録を消すと、途中から入れたときと同じになる
+    for (const [cut, ok] of [[0, true], [14, true], [15, false]]) { const W = create('MVP'); for (let i = 0; i < 28; i++) { run(W, plus('2027-01-01', i)); A.equal(Object.values(W.mv.m).flat().length, 56 * W.mv.n); if (i + 1 === cut) delete W.mv; }
+      const c = VB.CLUBS.findIndex(x => x.name === table(W.G)[0].name), n = W.mv.n, m = W.mv.m; A.equal(n, 28 - cut); const d = run(W, plus('2027-01-01', 28)), x = W.leagues[0].mvp; A.equal(!!x, ok); A.deepEqual(d.mvp || undefined, x); A.equal(d.paper.lead.some(t => /MVP/.test(t)), ok);
+      if (ok) { const p = W.G.teams[c].p.find(p => p.pid === x.p); A.ok(p, '優勝チームの選手'); A.equal(x.c, c); A.ok(m[x.p].length >= n / 2 && x.n >= m[x.p].length && x.n === x.st[0]); A.ok(x.rk >= 1 && x.rk <= x.of); A.ok(d.paper.lead.some(t => t.includes(p.name))); const r = m[x.p].map(g => g[0]); A.ok(Object.keys(MV.EDGE).every(q => r.filter(y => y === q).length <= r.filter(y => y === x.role).length)); }
+      run(W, plus('2027-01-01', 29)); A.deepEqual([W.mv.s, W.mv.n], [2, 1]); }
+    // 点: 同じポジションの中で飛び抜けた選手ほど高く、点数の大きいポジションが得をしない。出番が半分に満たない選手は入らない
+    const m = {}; for (const [q, k] of [['OH', 20], ['L', 5]]) [1, 2, 3, 9].forEach((v, i) => m[q + i] = Array.from({ length: 14 }, () => [q, k * v])); m.few = Array.from({ length: 13 }, () => ['L', 999]); const L = MV.marks({ n: 28, m }), v = id => L.find(x => x.p === id); A.ok(!v('few')); A.ok(Math.abs(v('OH3').v - v('L3').v) < 1e-9); A.deepEqual(['OH3', 'OH0'].map(id => [v(id).rk, v(id).of]), [[1, 4], [4, 4]]);
+    A.ok(MV.marks({ n: 14, m: { a: Array.from({ length: 14 }, () => ['S', 5]) } }).every(x => Number.isFinite(x.v)), '1人だけのポジションでも計算できる'); }
   // 7試合で1期だったころのデータ: 期の途中でも、総括を待つ日でも、終わった試合を1周目として続く。同じ日にもう一度動かしても変わらない
   for (const n of [3, 7]) { const o = tmp(), f = o + '/data/state.json', read = () => fs.readFileSync(f, 'utf8'); try { day(o, '2027-01-01'); day(o, `2027-01-0${n}`); const W = older(JSON.parse(read())), G = W.G, won = JSON.stringify(G.rounds); delete W.sr; G.rk = G.rkMax = 1;
       if (n === 7) { G.phase = 'season'; G.mi = 6; G.end = { rank: 1 }; G.hist = [{ s: 1, rank: 1, n: 7, w: 5, rk: 1 }]; } fs.writeFileSync(f, JSON.stringify(W)); day(o, `2027-01-0${n}`); const s = read(), X = JSON.parse(s); A.equal(X.G.mi, n); A.equal(X.G.phase, 'prep'); A.equal(JSON.stringify(X.G.rounds), won); A.ok(!('rk' in X.G)); A.equal(J(o, 'site/data/league.json').next.length, 4);

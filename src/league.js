@@ -1,5 +1,5 @@
 // リーグ全体。1日の4試合を計算し、8チーム全員の成績とけがを記録する。チームの番号は VB.CLUBS と同じ 0〜7
-const { VB, C } = require('./game.js'), { next: R, pick } = require('./random.js'), RP = require('./replay.js'), CD = require('./choushi.js'), SM = require('./stamina.js');
+const { VB, C } = require('./game.js'), { next: R, pick } = require('./random.js'), RP = require('./replay.js'), CD = require('./choushi.js'), SM = require('./stamina.js'), MV = require('./mvp.js');
 const r1 = v => Math.round(v * 10) / 10, short = i => VB.CLUBS[i].short, full = i => VB.CLUBS[i].name, KEY = ['pt', 'kl', 'bk', 'ace', 'dg', 'as'];
 const rosters = G => G.teams.map(T => T.p);
 const world = G => new Map(rosters(G).flatMap((P, club) => P.map(p => [p.pid, { p, club }])));
@@ -13,12 +13,12 @@ function ensure(W) {
 const statOf = p => [p.pid, ...KEY.map(k => p.st[k] || 0), r1(C.worth(p.st))], stats = t => t.p.filter(p => p.pid && Object.keys(p.st).length).map(statOf).sort((a, b) => b[7] - a[7]);
 const line = (a, b, M) => ({ a, b, won: M.won.slice(), sets: M.sets.map(x => x.slice()), st: [stats(M.t[0]), stats(M.t[1])] });
 function playAll(W, note) { // 今日の4試合。どちらが左のコートに立つかは、毎回くじで決める
-  const G = W.G, r = G.mi, s = G.season, before = rank(G, r), rps = [], games = [], flows = [], at = world(G), out = G.rounds[r] = [];
+  const G = W.G, r = G.mi, s = G.season, before = rank(G, r), rps = [], games = [], flows = [], Ms = [], at = world(G), out = G.rounds[r] = [];
   for (const x of C.pairs(G)) {
     const [a, b] = R() < .5 ? [x[1], x[0]] : x, M = C.play(C.newMatch(G, a, b)), t = M.sets.reduce((z, q) => [z[0] + q[0], z[1] + q[1]], [0, 0]); out.push([a, b, ...t, ...M.won]);
-    SM.spend(W, M, at); games.push(line(a, b, M)); flows.push(M.sets.map((_, i) => M.log.filter(l => l.n === i + 1).map(l => l.w).join(''))); rps.push(RP.take(M, { d: W.last, rkn: C.series(G), w: r + 1, a, b, boss: [a, b].map(i => C.BOSS[i].name) }));
+    Ms.push(M); SM.spend(W, M, at); games.push(line(a, b, M)); flows.push(M.sets.map((_, i) => M.log.filter(l => l.n === i + 1).map(l => l.w).join(''))); rps.push(RP.take(M, { d: W.last, rkn: C.series(G), w: r + 1, a, b, boss: [a, b].map(i => C.BOSS[i].name) }));
   }
-  const tell = (pid, k, t) => { (note[pid] = note[pid] || []).push({ k, t }); };
+  MV.note(W, Ms); const tell = (pid, k, t) => { (note[pid] = note[pid] || []).push({ k, t }); };
   for (const g of games) g.st.forEach((L, i) => { const me = i ? g.b : g.a, vs = i ? g.a : g.b; if (L[0]) tell(L[0][0], 'best', `${short(vs)}戦でチーム一の活躍（${L[0][1]}得点${L[0][5] ? `、好守${L[0][5]}` : ''}）。`);
     for (const x of L) { const z = W.st[x[0]] = W.st[x[0]] || { s, a: [0, 0, 0, 0, 0, 0, 0], c: [0, 0, 0, 0, 0, 0, 0] }; if (z.s !== s) { z.s = s; z.a = [0, 0, 0, 0, 0, 0, 0]; } [1, ...x.slice(1, 7)].forEach((v, k) => { z.a[k] += v; z.c[k] += v; }); } });
   const seen = new Set(at.keys()); for (const id of Object.keys(W.st)) if (!seen.has(id) && W.st[id].s < s - 1) delete W.st[id];
