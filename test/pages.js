@@ -17,6 +17,9 @@ const el = () => ({ innerHTML: '', textContent: '', dataset: {}, style: { setPro
       const L = JSON.parse(read(path.join(dir, 'site/data/league.json'))), ps = L.teams.flatMap(t => t.players);
       const open = async h => { location.hash = '#' + h; await X.show(); const m = $('#main').innerHTML; A.ok(m && !/見つかりませんでした|読み込めませんでした/.test(m), `${h || 'リーグ'} のページが作れない（幅${innerWidth}）`); A.ok(!/undefined|NaN|\[object/.test(m), `${h || 'リーグ'} のページに値の抜けがある（幅${innerWidth}）`); return m; };
       A.match(await open(''), /class="wake"/); for (const h of ['players', 'teams', 'guide', ...L.teams.flatMap((_, i) => ['t/' + i, 's/' + i])]) await open(h);
+      // ブラウザのタイトル: 「ページ名 | Bervolia」
+      for (const [h, n] of [['', 'リーグ'], ['teams', 'チーム'], ['players', '選手'], ['team', '選手'], ['guide', '手引き'], ...L.teams.flatMap(t => [['t/' + t.id, t.name], ['s/' + t.id, `${t.name}の試合`]]), ...ps.slice(0, 3).map(p => ['p/' + p.id, p.name])]) { await open(h); A.equal(X.document.title, `${n} | Bervolia`); }
+      A.ok(!/>対</.test(await open('')), '明日の対戦に「対」を出さない');
       // 怪我の印: 選手一覧とチームのページで、けが中の選手だけに付く
       { const n = P => P.filter(p => p.hurt).length, c = (m, r) => (m.match(r) || []).length, a = await open('players'); A.deepEqual([c(a, /class="ht"/g), c(a, /class="kg"/g), c(a, /class="hz"/g)], [n(ps), n(ps), 0]); for (const t of L.teams) { const m = await open('t/' + t.id); A.deepEqual([c(m, /class="card pc ht"/g), c(m, /class="kg"/g), c(m, /class="hz"/g)], Array(3).fill(n(t.players)), t.name); A.ok(!/class="bd"/.test(m), t.name); } }
       // MVP: 最後の日の枠と「これまでの優勝」、選んだ選手のページだけに出る
