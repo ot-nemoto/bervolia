@@ -92,4 +92,9 @@ function restore(W, out) {
 }
 // 観戦の記録は、毎回 R2 から前の名前のまま戻ってくる。番号で選手を見つけて直す(何度直しても同じ)
 const replays = (W, dir) => { if (W.cast.d) NM.replays(dir, W.cast.d, s => { const x = JSON.parse(s); let n = 0; for (const t of x.t) for (const q of t.p) { const b = BASE.get(q[5]); if (b && b.name !== q[1]) { q[1] = b.name; n++; } } return n ? JSON.stringify(x) : s; }); };
-module.exports = { BASE, migrate, replays };
+// 最初からやり直すときの8チーム。160人の始まりの姿で、BASE に入っている、毎日少しずつ伸びていたころの分(1〜9)は、高い能力から1つずつ引いて、合計を全員同じにする。ジャンプは src/jump.js が足す
+const SUM = 360, KEYS = C.SK.filter(k => k !== 'sta' && k !== 'jmp');
+function begin() {
+  return VB.CLUBS.map((_, i) => home(i).map(b => { const p = join(b); p.bg = []; for (let n = C.SK.reduce((a, k) => a + (p[k] || 0), 0) - SUM; n > 0; n--) p[KEYS.reduce((a, k) => p[k] > p[a] ? k : a)]--; return p; }));
+}
+module.exports = { BASE, SUM, migrate, replays, begin };
