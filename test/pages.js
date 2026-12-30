@@ -43,7 +43,9 @@ const el = () => ({ innerHTML: '', textContent: '', dataset: {}, style: { setPro
         const x = JSON.parse(require('zlib').gunzipSync(RP.take(M, { d: '2027-01-01', a: k % 8, b: (k + 3) % 8, boss: ['', ''] }))); A.deepEqual(TIDE(x.r, x.t), W); }
       A.ok(tos > 20, 'タイムアウトのある試合で確かめる'); }
     // タブのアイコンは、観戦の画面にも同じものを出す
-    { const icon = f => (read(path.join(__dirname, '../site', f)).match(/<link rel="icon"[^\n]*?\/svg>">/) || [])[0]; A.ok(icon('index.html')); A.equal(icon('watch.html'), icon('index.html')); }
+    { const icon = f => (read(path.join(__dirname, '../site', f)).match(/<link rel="icon"[^\n]*?\/svg>">/) || [])[0]; A.ok(icon('index.html')); A.equal(icon('watch.html'), icon('index.html'));
+      // 開発での色の変え方も、app.js と watch.js で同じ
+      const dev = f => (read(path.join(__dirname, '../site', f)).match(/if \(\/dev\/\.test\([\w.]+\)\) \{[^\n]*?\.replace\('(%23\w{6})', '(%23\w{6})'\)/) || []).slice(1); A.equal(dev('app.js').length, 2); A.deepEqual(dev('watch.js'), dev('app.js')); A.ok(icon('watch.html').includes(dev('watch.js')[0])); }
     console.log('全部のページを作れました');
   } finally { fs.rmSync(dir, { recursive: true }); }
 })().catch(e => { console.error(e); process.exit(1); });
