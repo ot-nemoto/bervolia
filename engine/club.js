@@ -22,8 +22,8 @@ const CLUB = ((VB) => {
   const deal = (p, r) => { SK.forEach((k, i) => p[k] = SHAPE[r][i] + (R() + R() + R() - 1.5) * 18); return fitSum(p); };
 
   /* ---------- 試合 ---------- */
-  // その日の先発7人の姿。調子(src/choushi.js)と疲れ(src/stamina.js)の分を、能力の写しに直接足し引きする。技を使えるか(js: ジャンプサーブ、tw: ツーアタック、sr: スーパーレシーブ)は、足し引きする前の能力で決める
-  const side = (G, i) => ({ ...VB.CLUBS[i], p: G.teams[i].p.slice(0, 7).map(p => { const q = { ...p, f: 0, st: {}, js: VB.jumper(p), tw: VB.twoer(p), sr: VB.saves(p) }, v = api.cond(q) - api.worn(q); SK.forEach(k => q[k] += v); return q; }) });
+  // その日の先発7人の姿。調子(src/choushi.js)と疲れ(src/stamina.js)の分を、能力の写しに直接足し引きする。技を使えるか(js: ジャンプサーブ、tw: ツーアタック、sr: スーパーレシーブ、fl: 無回転サーブ、fe: フェイント、kb: キルブロック)は、足し引きする前の能力で決める
+  const side = (G, i) => ({ ...VB.CLUBS[i], p: G.teams[i].p.slice(0, 7).map(p => { const q = { ...p, f: 0, st: {}, js: VB.jumper(p), tw: VB.twoer(p), sr: VB.saves(p), fl: VB.floats(p), fe: VB.feints(p), kb: VB.kills(p) }, v = api.cond(q) - api.worn(q); SK.forEach(k => q[k] += v); return q; }) });
   // 判定の基準。能力ごとに、その能力を使うポジションの先発(両チーム)の平均を出し、いつも REF の高さで試合をしたことにする
   const REL = { atk: ['OH', 'MB', 'OP'], blk: ['OH', 'MB', 'OP'], srv: ['S', 'OH', 'MB', 'OP'], rec: ['OH', 'L'], set: ['S'], jmp: ['OH', 'MB', 'OP'] };
   const REF = { atk: 76.7, blk: 67.9, srv: 62, rec: 74.8, set: 84.3, jmp: 60 }; // 決まり方のつり合いを決める高さ。新しい世界の始まりの先発に近い
