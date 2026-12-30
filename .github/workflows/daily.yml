@@ -15,6 +15,7 @@ on:
 concurrency:
   group: daily-${{ github.ref_name }}
   cancel-in-progress: false
+  queue: max # 待っている実行を取り消さない。1日進む・進まない・やり直しは、結果がそれぞれ違う
 permissions:
   contents: read
   pull-requests: read # 版を決めるときに、取り込んだ PR のラベルを読む
