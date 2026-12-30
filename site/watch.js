@@ -196,7 +196,7 @@ open().then(x => {
   D = x; M = { t: x.t.map(t => ({ ...t, p: t.p.map(q => ({ n: q[0], name: q[1], role: q[2], h: q[3], atk: q[4], id: q[5], f: 0, mo: 0 })) })) };
   // 見どころ: セットの最後の3点、長いラリー、同点からの勝ち越しが続く終盤
   const val = D.r.map((r, i) => { const p = prev(i), m = Math.max(...r.s), T = r.n === D.bo ? Math.min(15, D.target) : D.target; return (i > lastOf(r.n) - 3 ? 20 : 0) + r.t.length * .8 + (r.m === 'block' ? 3 : 0) + (r.m === 'ace' ? 2 : 0) + (Math.abs(p[0] - p[1]) <= 1 && m > T - 5 ? 5 : 0); });
-  HL = new Set(val.map((v, i) => [v, i]).sort((a, b) => b[0] - a[0]).slice(0, 20).map(q => q[1])); document.title = `${x.t[0].short}対${x.t[1].short}の観戦 | Bervolia`; $('when').textContent = `${+x.d.slice(5, 7)}月${+x.d.slice(8)}日　${x.rkn} 第${x.w}節`; $('bar').hidden = false; $('body').hidden = false; tide = TIDE(D.r, M.t); key(); flow(); jump(0, false); size();
+  HL = new Set(val.map((v, i) => [v, i]).sort((a, b) => b[0] - a[0]).slice(0, 20).map(q => q[1])); document.title = `${x.t[0].short}対${x.t[1].short}の観戦 | Bervolia`; $('when').textContent = `${x.rkn} 第${x.w}節`; $('bar').hidden = false; $('body').hidden = false; tide = TIDE(D.r, M.t); key(); flow(); jump(0, false); size();
   const ro = new ResizeObserver(() => { if (cv.clientWidth !== W) size(); }); ro.observe(cv); if (document.fonts) document.fonts.ready.then(size); requestAnimationFrame(loop);
 }).catch(e => { $('say').textContent = e.message === 'old' ? 'お使いのブラウザでは観戦できません。新しい版に更新してください。' : 'この試合の記録は見つかりませんでした。左上のリンクからリーグに戻れます。'; });
 fetch('version.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : { v: 'dev' }).catch(() => ({ v: 'dev' })).then(x => { const v = $('ver'); if (v) v.textContent = x.v; });
