@@ -15,6 +15,8 @@ const TERM = {
   quick: ['速攻（クイック）', '中央で、低く速いトスを打つ攻撃。ブロックが間に合いにくい反面、よい返球がないと使えません。'],
   right: ['ライト攻撃', 'コート右前からの攻撃。レフトと使い分けると、相手ブロックを左右に振れます。'],
   back: ['バックアタック', '後衛の選手が、ネットから3mのラインより後ろで踏み切って打つ攻撃。前衛の人数が少ないときの助けになります。'],
+  two: ['ツーアタック', 'セッターがトスを上げると見せて、自分で相手のコートへ落とす技。相手の意表をつけます。トスとスパイクの能力が高い選手だけが使います。'],
+  super: ['スーパーレシーブ', '決まったと思った球に飛び込んで拾う技。球は大きく乱れますが、ラリーが続きます。レシーブとジャンプの能力が高い選手だけが使います。'],
   kill: ['スパイク決定', '打ったボールが相手コートに落ちて1点。プロの試合でも、決まるのは10本中4〜5本ほどです。'],
   noblock: ['ノーブロック', '相手ブロックが間に合わず、壁のない状態で打てました。攻撃を散らすと起こりやすくなります。'],
   attErr: ['スパイクミス', '外に出たり、ネットにかかったりすると相手の1点。疲れや乱れたトスでも増えます。'],
@@ -24,7 +26,7 @@ const TERM = {
 const store = { get: (k, z) => { try { return JSON.parse(localStorage.getItem('shiomi-daily-' + k)) ?? z; } catch (e) { return z; } }, set: (k, v) => { try { localStorage.setItem('shiomi-daily-' + k, JSON.stringify(v)); } catch (e) { } } }, ID = location.hash.slice(1);
 let D, M, at = 0, anim = null, call = null, on = false, sp = 1, hi = false, HL = new Set(), last = 0, term = 'serve';
 // 記録の1ラリーを、動きの計算(MOTION.plan)が読める形に戻す
-const rally = i => { const r = D.r[i], F = f => Object.fromEntries(f.flatMap((x, d) => x ? [[d, Object.fromEntries(x.flatMap((p, s) => p ? [[s, p]] : []))]] : [])), P = o => ({ x: o[0], y: o[1], z: o[2] }); return { win: r.w, say: r.y, term: r.m, call: r.c, crew: r.k, x: r.x, steps: r.t.map(s => ({ side: s.d, by: s.b, act: s.a, to: P(s.o), h: s.h, d: s.u, say: s.y, term: s.m, F: F(s.F), from: s.f && P(s.f), F0: s.F0 && F(s.F0), mode: s.mo, block: s.bl && { side: 1 - s.d, s: s.bl }, lane: s.l, g: s.g, mb: s.q })) }; };
+const rally = i => { const r = D.r[i], F = f => Object.fromEntries(f.flatMap((x, d) => x ? [[d, Object.fromEntries(x.flatMap((p, s) => p ? [[s, p]] : []))]] : [])), P = o => ({ x: o[0], y: o[1], z: o[2] }); return { win: r.w, say: r.y, term: r.m, call: r.c, crew: r.k, x: r.x, steps: r.t.map(s => ({ side: s.d, by: s.b, act: s.a, to: P(s.o), h: s.h, d: s.u, say: s.y, term: s.m, F: F(s.F), from: s.f && P(s.f), F0: s.F0 && F(s.F0), mode: s.mo, sup: s.sp, block: s.bl && { side: 1 - s.d, s: s.bl }, lane: s.l, g: s.g, mb: s.q })) }; };
 
 /* ---------- 描画(監督記と同じ) ---------- */
 const cv = $('cv'), c = cv.getContext('2d'); let W = 0, H = 0, k = 1, dk = .5, ox = 0, oy = 0, bg = null, dpr = 1;
@@ -99,7 +101,7 @@ function draw(now, dt) {
       else if (ac) { P = MOTION.pose(ac.k, tt - ac.t); z = MOTION.air(ac.h, tt - ac.t); f = ac.face || dir; }
       else if (a.done && a.t > .2) { const win = a.r.win === sd, B = MOTION.BASE; if (win) { const ph = a.t * 6.5 + j * 1.3; z = slow || a.t < .5 ? 0 : Math.max(0, Math.sin(ph)) * (j % 3 ? .2 : .32); P = j % 3 === 1 ? B.fist : B.cheer; if (z < .02 && j % 3 !== 1) P = P.map((v, q) => q ? v : v - .09); f = w.x > (sd ? 13 : 5) ? -1 : 1; } else P = wob([B.knees, B.hips, B.idle][j % 3], now, j); }
       else { const def = pre ? sd !== s.side : off !== sd, B = MOTION.BASE; P = wob(def ? lx > 7.4 ? B.net : B.def : B.idle, now, j + sd * 6);
-        if (def && nx && nx.act === 'spike' && !slow) { const q = d - a.t; if (q < .2) { P[0] -= .05; } } if (def && s.act === 'spike' && !slow && a.t < .16) z = .05 * Math.sin(a.t / .16 * 3.14); } // 相手が打つ瞬間に小さく弾んで構え直す
+        if (def && nx && (nx.act === 'spike' || nx.act === 'two') && !slow) { const q = d - a.t; if (q < .2) { P[0] -= .05; } } if (def && s.act === 'spike' && !slow && a.t < .16) z = .05 * Math.sin(a.t / .16 * 3.14); } // 相手が打つ瞬間に小さく弾んで構え直す
       const q = move(sd + '-' + p.n, w.x, w.y, f, P, dt, { z, act: !!ac, lock: ac && tt - ac.t > -.34 && ac.k !== 'set' || ac && ac.k === 'dive' }); L.push([w.y, () => man(q, M.t[sd], p, f)]); }));
     const f = a.from, o = s.to; let bx = f.x + (o.x - f.x) * u, by = f.y + (o.y - f.y) * u, bz = f.z + (o.z - f.z) * u + 4 * s.h * u * (1 - u), spin = a.i + a.t * (s.act === 'spike' || a.P.jump && !a.i ? 16 : s.act === 'set' ? 2 : 5);
     if (pre) { const sv = a.P.TR[s.side][s.by], w = MOTION.at(sv, a.t), k = BODY(), D = s.side ? -1 : 1, t0 = -.78, hx = w.x + D * .42 * k, hz = 1.2 * k; if (a.t < t0) { bx = hx; by = w.y + .02; bz = hz; } else { const h0 = MOTION.at(sv, t0).x + D * .42 * k, e = (a.t - t0) / -t0, v = (f.z - hz + G9 * t0 * t0) / -t0, q = a.t - t0; bx = h0 + (f.x - h0) * e; by = f.y + .02; bz = hz + v * q - G9 * q * q; } spin = a.t * 3; }
@@ -164,7 +166,7 @@ function mark() {
   document.querySelectorAll('#tos b').forEach(b => { b.hidden = +b.dataset.i >= seen && +b.dataset.i !== at; });
 }
 function side() { // 今コートにいる選手と、ここまでの得点。直近の経過
-  const i = Math.min(at, D.r.length - 1), upto = anim && anim.done || at >= D.r.length ? i + 1 : i, pt = {}; D.r.slice(0, upto).forEach(r => { const s = r.t[r.t.length - 1], k = r.k[s.d][s.b], h = r.t.slice().reverse().find(x => x.a === 'spike'); let id = null; if (r.m === 'block' || r.m === 'ace') { const q = r.m === 'ace' ? r.t[0] : s; id = q.d + '-' + r.k[q.d][q.b]; } else if (h && h.d === r.w && r.m !== 'attErr' && r.m !== 'serveErr') id = h.d + '-' + r.k[h.d][h.b]; if (id) pt[id] = (pt[id] || 0) + 1; });
+  const i = Math.min(at, D.r.length - 1), upto = anim && anim.done || at >= D.r.length ? i + 1 : i, pt = {}; D.r.slice(0, upto).forEach(r => { const s = r.t[r.t.length - 1], k = r.k[s.d][s.b], h = r.t.slice().reverse().find(x => x.a === 'spike' || x.a === 'two'); let id = null; if (r.m === 'block' || r.m === 'ace') { const q = r.m === 'ace' ? r.t[0] : s; id = q.d + '-' + r.k[q.d][q.b]; } else if (h && h.d === r.w && r.m !== 'attErr' && r.m !== 'serveErr') id = h.d + '-' + r.k[h.d][h.b]; if (id) pt[id] = (pt[id] || 0) + 1; });
   const k = D.r[i].k; $('crew').innerHTML = [0, 1].map(d => `<div><h3><i class="sw s" style="background:${M.t[d].col}"></i>${esc(M.t[d].short)}</h3><ul>${[...new Set(k[d])].map(j => { const p = M.t[d].p[j], v = pt[d + '-' + j]; return `<li><span class="num">${p.n}</span><span>${esc(p.name)}<small>${p.role}、${p.h}cm</small></span><b class="num">${v ? v + '点' : ''}</b></li>`; }).join('')}</ul></div>`).join('');
   $('log').innerHTML = D.r.slice(Math.max(0, upto - 6), upto).reverse().map(r => `<li><span class="num">${r.s.join('–')}</span><span>${esc(r.y)}</span></li>`).join('') || '<li><span></span><span>再生すると、ここに経過が出ます。</span></li>';
 }
