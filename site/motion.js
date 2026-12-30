@@ -22,6 +22,10 @@ const MOTION = (() => {
     serve: [[-1.15, [.84, .06, .34, -.16, .2, -.3, -.12, .05, .16, .05]], [-.85, [.78, .12, .34, -.2, .12, -.3, -.16, .05, .2, .05]], [-.66, [.88, -.04, .28, .42, -.2, 0, -.2, .05, .2, .05]], [-.2, [.86, -.24, .28, .46, -.3, .22, -.26, .05, .22, .05]], [0, [.87, .08, .16, -.04, .12, .56, -.24, .07, .22, .05]], [.14, [.84, .34, 0, -.34, .42, -.2, -.16, .1, .26, .05]], [.5, BASE.idle]]
   };
   KEY.fake = KEY.spike.map(([t, p]) => t === .12 ? [t, [.86, .2, .1, -.1, .34, .1, 0, .12, .1, .08]] : [t, p]);
+  // フェイント: 強く打つ形から、当たる瞬間に力を抜き、指先で前へ押す
+  KEY.tip = KEY.spike.map(([t, p]) => t === 0 ? [t, [.88, .04, .16, -.02, .2, .54, -.2, .2, -.06, .08]] : t === .12 ? [t, [.87, .1, .06, -.24, .36, .44, -.06, .14, .08, .08]] : [t, p]);
+  // キルブロック: 両手をネットの向こうへ押し出す
+  KEY.kblock = KEY.block.map(([t, p]) => t === 0 ? [t, [.88, .14, .4, .46, .46, .44, -.16, .08, 0, .03]] : t === .16 ? [t, [.88, .2, .48, .32, .54, .3, -.16, .08, .02, .03]] : [t, p]);
   KEY.jserve = [...KEY.serve.filter(k => k[0] < -.6), ...KEY.spike];
   const TORSO = .5, hand = p => ({ x: TORSO * Math.sin(p[1]) + p[4], y: p[0] + TORSO * Math.cos(p[1]) + p[5] });
   const HAND = {}; for (const k in KEY) HAND[k] = hand(KEY[k].find(f => f[0] === 0)[1]);
@@ -57,26 +61,26 @@ const MOTION = (() => {
       let fk = null;
       if (s.act === 'set' && s.lane !== 'Q' && s.g === 3 && s.mb !== nx.by && s.mb !== s.by && !(n[i - 1] && n[i - 1].by === s.mb)) { fk = s.mb; busy.add(key(s.side, fk)); const c = VB.W(s.side, 8.3, 4.6); approach(s.side, fk, 'fake', t0 + .42, c.x, c.y, st[i - 1] + .3); } // ミドルのおとり
       // 届かないボールに飛び込む選手
-      let diver = -1; if (floor && s.act !== 'dig') { const A = TR[L].map((T, j) => [j, at(T, t0)]).filter(([j]) => !TR[L][j].act.some(a => (a.k === 'block' || a.k === 'spike' || a.k === 'two' || a.k === 'fake') && a.t > t0 - .5)).map(([j, p]) => [j, p, dist(p, s.to.x, s.to.y)]).sort((a, b) => a[2] - b[2])[0];
+      let diver = -1; if (floor && s.act !== 'dig') { const A = TR[L].map((T, j) => [j, at(T, t0)]).filter(([j]) => !TR[L][j].act.some(a => ['block', 'kblock', 'spike', 'tip', 'two', 'fake'].includes(a.k) && a.t > t0 - .5)).map(([j, p]) => [j, p, dist(p, s.to.x, s.to.y)]).sort((a, b) => a[2] - b[2])[0];
         if (A) { const [j, p, q] = A; diver = j; busy.add(key(L, j)); const f = Math.abs(s.to.x - p.x) > .3 ? Math.sign(s.to.x - p.x) : dir(L);
           if (q > .8 && q < 3.6) { const m = Math.min(Math.max(0, q - .85), s.d * 4.6) / q; go(L, j, t0 + .05, t1, p.x + (s.to.x - p.x) * m, p.y + (s.to.y - p.y) * m, 'acc'); act(L, j, 'dive', t1, { face: f, miss: true }); } else if (q <= .8) act(L, j, 'dig', t1 + .04, { miss: true }); } }
       // 一般の移動
       [0, 1].forEach(d => { const F = s.F[d]; if (!F) return; for (let j = 0; j < 6; j++) { if (!F[j] || busy.has(key(d, j))) { if (i === 0 && d === s.side && j === s.by) { const c = VB.W(d, .6, 7); go(d, j, .5, 1.4, c.x, c.y); } continue; }
         let c = VB.W(d, ...F[j]); const bi = s.block && s.block.side === d ? s.block.s.indexOf(j) : -1;
-        if (bi >= 0) { const h = clamp(2.78 - HAND.block.y * size(d, j), .16, .55), tc = t1 + .06, tt = Math.sqrt(2 * h / G); go(d, j, t0 + .1 + bi * .05, Math.max(t0 + .35, tc - tt - .06), c.x, c.y); act(d, j, 'block', tc, { h }); continue; }
+        if (bi >= 0) { const k = s.block.kb === j ? 'kblock' : 'block', h = clamp(2.78 - HAND[k].y * size(d, j), .16, .55), tc = t1 + .06, tt = Math.sqrt(2 * h / G); go(d, j, t0 + .1 + bi * .05, Math.max(t0 + .35, tc - tt - .06), c.x, c.y); act(d, j, k, tc, { h }); continue; }
         if (s.act === 'set') { if (d === s.side) c = { x: c.x + (s.to.x - c.x) * .3, y: c.y + (s.to.y - c.y) * .3 }; else if (F[j][0] < 6) c.y += (s.to.y - 4.5) * .16; } // 味方はフォロー、相手守備はコース側へ寄る
         const wait = .05 + (j * 7 % 5) * .035, a = at(TR[d][j], t0 + wait), q = dist(a, c.x, c.y), late = TR[d][j].act.filter(z => z.h && z.t <= t0 + .1).reduce((m, z) => Math.max(m, z.t + Math.sqrt(2 * z.h / G) + .06), 0); if (q > .15) { const b = Math.max(t0 + wait, late); go(d, j, b, b + Math.max(.38, q / 4.2), c.x, c.y); } } });
       // 次にボールへ触る選手
       if (!nx) return; const d = nx.side, j = nx.by, D = dir(d), z = size(d, j), T = TR[d][j];
-      if (nx.act === 'spike') { s.to.z = approach(d, j, 'spike', t1, s.to.x, s.to.y, i ? st[i - 1] + .32 : 0) + .06; }
+      if (nx.act === 'spike' || nx.act === 'tip') { s.to.z = approach(d, j, nx.act, t1, s.to.x, s.to.y, i ? st[i - 1] + .32 : 0) + .06; }
       if (nx.act === 'two') { s.to.z = approach(d, j, 'two', t1, s.to.x, s.to.y, t0 + .06) + .06; }
       if (nx.act === 'set') { s.to.z = HAND.set.y * z + .14; const x = s.to.x - D * HAND.set.x * z, b = t0 + .06, q = dist(at(T, b), x, s.to.y); go(d, j, b, Math.min(t1 - .1, b + Math.max(.4, q / 4.4)), x, s.to.y); act(d, j, 'set', t1); }
       if (nx.act === 'dig') { const hard = s.act === 'spike', p = at(T, t0 + .08), q = dist(p, s.to.x, s.to.y), dive = hard && (q > 1.25 || nx.sup), k = dive ? 'dive' : 'dig', f = dive && Math.abs(s.to.x - p.x) > .5 ? Math.sign(s.to.x - p.x) : D;
         s.to.z = HAND[k].y * z + .1; const x = s.to.x - f * HAND[k].x * z; go(d, j, t0 + .08, Math.max(t0 + .3, t1 - (hard ? .02 : .2)), x, s.to.y, dive ? 'acc' : ''); act(d, j, k, t1, { face: f }); }
       if (nx.act === 'block') { s.to.z = 2.75; }
     });
-    // 相手のコートへ入るサーブとツーアタックは、ネットの上を通るように、山の高さを足りない分だけ上げる
-    n.forEach((s, i) => { if (i && s.act !== 'two') return; const b = i ? n[i - 1].to : s.from, u = (9 - b.x) / (s.to.x - b.x); if (u > 0 && u < 1) s.h = Math.max(s.h, (NET + .15 - b.z - (s.to.z - b.z) * u) / (4 * u * (1 - u))); });
+    // 相手のコートへ入るサーブとツーアタックはネットの上を、フェイントはブロックの手の上を通るように、山の高さを足りない分だけ上げる
+    n.forEach((s, i) => { if (i && s.act !== 'two' && s.act !== 'tip') return; const b = i ? n[i - 1].to : s.from, u = (9 - b.x) / (s.to.x - b.x); if (u > 0 && u < 1) s.h = Math.max(s.h, (NET + (s.act === 'tip' ? .6 : .15) - b.z - (s.to.z - b.z) * u) / (4 * u * (1 - u))); });
     // 得点後: 勝った側は中央に集まる
     TR[r.win].forEach((T, j) => { const a = j / 6 * 6.28, c = VB.W(r.win, 5 + Math.cos(a) * .95, 4.6 + Math.sin(a) * 1.15), dv = T.act.find(x => x.k === 'dive' && x.t > end - 1), b = end + (dv ? 1 : .22 + (j % 3) * .08); go(r.win, j, b, b + Math.max(.4, dist(at(T, b), c.x, c.y) / 4), c.x, c.y); });
     return { TR, st, end, jump, lead };
