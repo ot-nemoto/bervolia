@@ -108,8 +108,8 @@ function teamPage(id) {
 }
 const ST = [['m', '試合'], ['pt', '得点'], ['kl', 'スパイク'], ['bk', 'ブロック'], ['ace', 'エース'], ['dg', '好守'], ['as', 'アシスト']], SV = [['h', '身長'], ...SK.map((n, i) => ['s' + i, n])];
 const tall = t => { const P = t.players.filter(p => p.first); return (P.reduce((n, p) => n + p.h, 0) / P.length).toFixed(1); };
-// view.m は、選手一覧で見る数字。sk: 能力、st: シリーズ成績(p.st)、to: トータル成績(p.c)
-const val = (p, k) => k === 'h' ? p.h : k[0] === 's' && k.length === 2 ? Math.round(p.sk[k[1]]) : (p[view.m === 'to' ? 'c' : 'st'] || [])[ST.findIndex(x => x[0] === k)] || 0;
+// view.m は、選手一覧で見る数字。sk: 能力、st: シリーズ成績(p.st)、to: トータル成績(p.c)。m を渡すと、一覧の選択に関係なく、その成績になる
+const val = (p, k, m = view.m) => k === 'h' ? p.h : k[0] === 's' && k.length === 2 ? Math.round(p.sk[k[1]]) : (p[m === 'to' ? 'c' : 'st'] || [])[ST.findIndex(x => x[0] === k)] || 0;
 const since = () => LG.from ? `このシリーズの成績は、第${LG.from}節から集計しています。` : '';
 const cols = () => { const C = view.m === 'sk' ? SV : ST; if (!C.some(c => c[0] === view.k)) view.k = C[view.m === 'sk' ? 0 : 1][0]; return C; };
 const sum = p => p.sk.reduce((a, b) => a + b, 0);
@@ -169,7 +169,7 @@ const mvpBox = l => {
   return `<section class="mvp">${poster(p)}<div><p class="mt">第${l.s}シリーズ MVP</p><h2>${nm(p.id)}</h2><p class="soft">${esc(T(m.c).short)}　<span class="nb">主に${m.role}で、${m.n}試合に先発</span></p><p>${v}</p><p class="mw">リーグの${FN[m.role]}${m.of}人の中で${m.rk === 1 ? '、一番の活躍だった。' : `${m.rk}番目。優勝チームでは一番目立った。`}</p></div></section>`;
 };
 async function league() {
-  const d = await latest(), fin = d.fin, idOf = n => LG.teams.findIndex(t => t.name === n), P = [...ALL.values()].filter(p => p.st), rank = k => P.slice().sort((a, b) => val(b, k) - val(a, k)).filter(p => val(p, k)).slice(0, 3).map(p => [p.id, p.name, p.club, val(p, k)]);
+  const d = await latest(), fin = d.fin, idOf = n => LG.teams.findIndex(t => t.name === n), P = [...ALL.values()].filter(p => p.st), rank = k => P.slice().sort((a, b) => val(b, k, 'st') - val(a, k, 'st')).filter(p => val(p, k, 'st')).slice(0, 3).map(p => [p.id, p.name, p.club, val(p, k, 'st')]);
   // fin: シリーズの最後の日。順位と成績は最終のものを、明日の対戦は次のシリーズの1試合目を出す
   const R = P.length ? [['pt', '得点'], ['bk', 'ブロック'], ['ace', 'サービスエース'], ['dg', '好守'], ['as', 'アシスト']].map(([k, n]) => [n, rank(k)]) : [];
   return `${dayHead(d)}
