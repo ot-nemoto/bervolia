@@ -130,23 +130,8 @@ function players() {
   <div class="scroll"><table class="list"><thead><tr><th>選手</th>${C.map(([k, n]) => `<th ${k === view.k ? 'aria-sort="descending"' : ''}><button class="sort" data-sort="${k}">${n}${k === view.k ? '▼' : ''}</button></th>`).join('')}</tr></thead><tbody>${L.map(p => `<tr${p.hurt ? ' class="ht"' : ''}><td><div class="who">${face(p, mark(p))}<div>${nm(p.id)}${flag(p)}${aid(p)}<br><span class="soft">${chip(p.club)}${esc(T(p.club).short)}</span></div></div></td>${C.map(([k]) => `<td class="num${k === view.k ? ' on' : ''}">${val(p, k)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></section>`;
 }
 const about = () => `<details><summary>身長とジャンプの見方</summary><p>身長とジャンプを合わせた高さが高いと、スパイクとブロックで有利です。レシーブ・サーブ・トスには関係ありません。サーブが65以上でジャンプが60以上の選手は、ジャンプサーブも打ちます。ほかの技は、手引きにまとめています。</p><p>どの能力が大事かは、ポジションで違います。</p></details>`;
-// 個性のバッジの絵。名前は engine/engine.js の TRAIT と同じ
-const TI = {
-  勝負強い: '<path d="M12 3l2.7 5.7 6.3.8-4.6 4.3 1.2 6.2-5.6-3-5.6 3 1.2-6.2L3 9.5l6.300-.8z"/>', // 星
-  あがり症: '<path d="M12 3c3.500 4.500 6 7.500 6 11a6 6 0 0 1-12 0c0-3.500 2.500-6.500 6-11z"/>', // 汗
-  スロースターター: '<path d="M3 19h4c6 0 8-5 8-14M10.500 9.500L15 5l4.500 4.500"/>', // あとから上がる矢印
-  気分屋: '<path d="M2 12c2.500-9 7.500-9 10 0s7.500 9 10 0"/>', // 波
-  ムードメーカー: '<circle cx="12" cy="12" r="4.500"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>', // 太陽
-  鉄人: '<path d="M12 2.500l8 3v6c0 5-3.500 8.500-8 10-4.500-1.500-8-5-8-10v-6z"/>', // 盾
-  サーブ職人: '<circle cx="12" cy="12" r="9"/><path d="M12 12c0-4 2-7 5-8.500M12 12c3.500 2 7 2 9 .5M12 12c-3.500 2-5.500 5-5 8.500"/>', // ボール
-  速攻の名手: '<path d="M13.500 2.500L5 13.500h5.500l-1 8L19 10h-6z"/>', // 稲妻
-  後衛の大砲: '<path d="M4 20.500h16M12 16V4M6.500 9.500L12 4l5.500 5.500"/>', // 線の後ろから上へ
-  読みの達人: '<path d="M2 12s3.700-6.500 10-6.500S22 12 22 12s-3.700 6.500-10 6.500S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', // 目
-  粘り強い: '<path d="M12 12c-2-3-4-4.500-6-4.500a4.500 4.500 0 0 0 0 9c2 0 4-1.500 6-4.500s4-4.500 6-4.500a4.500 4.500 0 0 1 0 9c-2 0-4-1.500-6-4.500z"/>', // 切れない輪
-  司令塔: '<path d="M4 19.500h16M4.500 15.500L3 6l5 4 4-6 4 6 5-4-1.500 9.500z"/>' // 冠
-};
-// 説明は data-tip に入れ、マウスを乗せる・押す・キーボードで選ぶと、吹き出しで出す
-const badges = L => `<div class="ko"><h3>個性</h3>${L.length ? `<ul>${L.map(t => `<li><button data-tip="${esc(I.trait[t] || '')}"><i><svg viewBox="0 0 24 24" aria-hidden="true">${TI[t] || ''}</svg></i>${esc(t)}</button></li>`).join('')}</ul>` : '<p class="soft">まだありません</p>'}</div>`;
+// 個性のバッジ。説明は data-tip に入れ、マウスを乗せる・押す・キーボードで選ぶと、吹き出しで出す
+const badges = L => `<div class="ko"><h3>個性</h3>${L.length ? `<ul>${L.map(t => `<li><button data-tip="${esc(I.trait[t] || '')}">${esc(t)}</button></li>`).join('')}</ul>` : '<p class="soft">まだありません</p>'}</div>`;
 async function player(id) {
   const P = await load(`players/${id}.json`), p = ALL.get(id), ev = P.ev.slice(-60).reverse(), row = e => `<li><small class="soft">${turn(nth(e[0]))}</small>${esc(e[2])}</li>`, rows = L => `<ul class="time">${L.map(row).join('')}</ul>`;
   const steps = `<section><h2>これまでの歩み</h2>${ev.length ? rows(ev.slice(0, 5)) + (ev.length > 5 ? `<details><summary>もっと見る（あと${ev.length - 5}件）</summary>${rows(ev.slice(5))}</details>` : '') : '<p>まだ出来事はありません。</p>'}</section>`, back = '<div><button data-go="players">← 選手一覧</button></div>';
