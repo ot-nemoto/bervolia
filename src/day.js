@@ -1,14 +1,16 @@
 // 1日を進める。W: 保存する世界の状態 { G, ... }。戻り値: その日の記事のデータ。8チームすべてを同じ手順で動かす
 const { C } = require('./game.js'), { seed } = require('./random.js'), L8 = require('./league.js'), CL = require('./clubs.js'), PP = require('./paper.js'), PE = require('./people.js'), TK = require('./tokusei.js'), KO = require('./kosei.js'), CD = require('./choushi.js'), SM = require('./stamina.js'), MV = require('./mvp.js');
 
+const SEEDS = 30; // 使った種を残す日数
 // 新しい世界。teams(8チームの選手)を渡すと、選手を作らずに、その顔ぶれで始める
 function create(name, teams) {
   seed(`${name}:はじまり`); const G = C.fresh(); if (teams) G.teams = teams.map(p => ({ p })); else PE.mix(G, name); const W = { cast: { d: '' }, stay: 1, res: 2, free: 1, sta: 1, jmp: 1, sr: 1, mix: { d: '', m: [] }, bg: 1, v: 1, seed: name, no: 0, last: '', seq: 0, G, leagues: [] }; L8.ensure(W); return W;
 }
 const table = G => C.table(G).map(t => ({ name: t.name, w: t.w, l: t.l, s: t.s }));
 
-function run(W, date) {
-  const G = W.G; if (W.last && date <= W.last) throw Error(`${date} はもう終わっています`); seed(`${W.seed}:${date}`); CD.start(W, date); W.no++; W.last = date;
+// salt: 乱数の種に足す言葉(環境と動かした時刻。src/daily.js の salt)。なければ、合言葉と日付だけで決まる。使った種は W.seeds に残す
+function run(W, date, salt = '') {
+  const G = W.G; if (W.last && date <= W.last) throw Error(`${date} はもう終わっています`); const key = [W.seed, date, salt].filter(Boolean).join(':'); seed(key); if (salt) W.seeds = [...(W.seeds || []), key].slice(-SEEDS); CD.start(W, date); W.no++; W.last = date;
   // 前の日が最後の試合だったら、今日から新しいシリーズ。まだ記録していないのは、総括の日があった版で28試合目を終えたデータだけ
   if (G.phase === 'season') { if (!W.leagues.some(l => l.s === G.season)) settle(W); C.newSeason(G); }
   const note = {}, tell = (pid, k, t) => { (note[pid] = note[pid] || []).push({ k, t }); }, played = new Map(), wake = TK.draw(G, tell), gift = KO.draw(G, tell);
