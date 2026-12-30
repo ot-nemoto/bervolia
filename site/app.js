@@ -58,7 +58,7 @@ document.addEventListener('pointermove', e => { const s = e.target.closest && e.
 document.addEventListener('scroll', hide, { passive: true });
 
 // 日付の下に出す、シリーズと節。1周は7試合
-const when = d => d.kind === 'match' ? `第${d.s}シリーズ 第${d.w}節（${Math.ceil(d.w / 7)}周目）` : `第${d.s}シリーズの総括`;
+const when = d => `第${d.s}シリーズ 第${d.w}節（${d.fin ? '最終節' : `${Math.ceil(d.w / 7)}周目`}）`;
 
 /* ---------- 今日 ---------- */
 const flowChart = (d, i) => { let v = 0, a = 0, b = 0; const pts = [[0, 0, '0対0']]; [...d.flow[i]].forEach((c, j) => { +c ? b++ : a++; v = a - b; pts.push([j + 1, v, `${a}対${b}`]); }); return `<div><h3>第${i + 1}セット <span class="num" style="font-size:20px">${d.sets[i].join('–')}</span></h3>${line(pts, { w: 300, h: 130, zero: 1, r: 8, label: `第${i + 1}セットの点差の動き。${d.sets[i].join('対')}` })}</div>`; };
@@ -78,7 +78,7 @@ async function teamDay(id) {
 }
 /* ---------- 選手 ---------- */
 const form = t => t.form.slice(-7).map(f => `<span class="${f[1] > f[2] ? 'o' : 'x'}">${f[1] > f[2] ? '○' : '●'}</span>`).join('') || '−';
-// 先発とポジションは、一番新しい試合のもの。総括の日は試合がない
+// 先発とポジションは、一番新しい試合のもの
 const played = () => LG.w ? '今日' : '前の試合';
 const PW = SK, pwRank = (i, k) => 1 + LG.teams.filter(t => t.pw[k] > T(i).pw[k]).length;
 function teams() {
@@ -156,14 +156,14 @@ const mvpBox = l => {
   return `<section class="mvp">${poster(p)}<div><p class="mt">第${l.s}シリーズ MVP</p><h2>${nm(p.id)}</h2><p class="soft">${esc(T(m.c).short)}　<span class="nb">主に${m.role}で、${m.n}試合に先発</span></p><p>${v}</p><p class="mw">リーグの${FN[m.role]}${m.of}人の中で${m.rk === 1 ? '、一番の活躍だった。' : `${m.rk}番目。優勝チームでは一番目立った。`}</p></div></section>`;
 };
 async function league() {
-  const d = await latest(), rev = d.kind === 'review', idOf = n => LG.teams.findIndex(t => t.name === n), P = [...ALL.values()].filter(p => p.st), rank = k => P.slice().sort((a, b) => val(b, k) - val(a, k)).filter(p => val(p, k)).slice(0, 3).map(p => [p.id, p.name, p.club, val(p, k)]);
-  // シリーズの総括の日は、新しいシリーズの成績がまだないので、終わったシリーズの最終成績を出す
-  const R = rev && d.paper ? d.paper.tops.map(k => [k.n, k.L.slice(0, 3)]) : P.length ? [['pt', '得点'], ['bk', 'ブロック'], ['ace', 'サービスエース'], ['dg', '好守'], ['as', 'アシスト']].map(([k, n]) => [n, rank(k)]) : [];
+  const d = await latest(), fin = d.fin, idOf = n => LG.teams.findIndex(t => t.name === n), P = [...ALL.values()].filter(p => p.st), rank = k => P.slice().sort((a, b) => val(b, k) - val(a, k)).filter(p => val(p, k)).slice(0, 3).map(p => [p.id, p.name, p.club, val(p, k)]);
+  // fin: シリーズの最後の日。順位と成績は最終のものを、明日の対戦は次のシリーズの1試合目を出す
+  const R = P.length ? [['pt', '得点'], ['bk', 'ブロック'], ['ace', 'サービスエース'], ['dg', '好守'], ['as', 'アシスト']].map(([k, n]) => [n, rank(k)]) : [];
   return `${dayHead(d)}
-  <div class="cols"><div>${d.paper ? article(d) : plain(d)}${rev ? mvpBox(I.leagues.find(l => l.s === d.s)) : ''}
-  <section><h2>${rev ? `第${d.s}シリーズの最終順位` : '順位表'}</h2><table><thead><tr><th>順位</th><th class="l">チーム</th><th>勝</th><th>敗</th><th>セット差</th></tr></thead><tbody>${d.table.map((t, i) => `<tr><td class="num">${i + 1}</td><td class="l wrap"><button class="name" data-go="t/${idOf(t.name)}">${chip(idOf(t.name))}${esc(t.name)}</button></td><td class="num">${t.w}</td><td class="num">${t.l}</td><td class="num">${t.s > 0 ? '+' : t.s < 0 ? '−' : ''}${Math.abs(t.s)}</td></tr>`).join('')}</tbody></table></section></div>
-  <div><section><h2>明日の対戦</h2>${LG.next.length ? `<ul class="rows">${LG.next.map(([a, b]) => `<li><div class="game"><span>${tm(a)}</span><span class="soft">対</span><span>${tm(b)}</span></div>${rev ? '' : `<p class="soft" style="text-align:center">${T(a).rank}位（${T(a).w}勝${T(a).l}敗）と${T(b).rank}位（${T(b).w}勝${T(b).l}敗）</p>`}</li>`).join('')}</ul>` : '<p>明日は、シリーズの総括の日です。試合はありません。</p>'}</section>
-  <section><h2>個人ランキング${rev ? `<small>第${d.s}シリーズの最終</small>` : ''}</h2>${R.length ? `<div class="ranks">${R.map(([n, L]) => `<div><h3>${n}</h3><ol>${L.map((x, i) => `<li class="${i ? '' : 'first'}"><span class="num">${i + 1}</span><span>${i ? '' : face(ALL.get(x[0]))}${nm(x[0]) || esc(x[1])}　<span class="soft">${esc(T(x[2]).short)}</span></span><span class="num">${x[3]}</span></li>`).join('')}</ol></div>`).join('')}</div>` : '<p>個人成績は、次の試合から集計が始まります。</p>'}${rev ? '' : `<p class="soft">${since()}</p>`}<button data-stats="1" style="margin-top:10px">全選手を見る</button></section>
+  <div class="cols"><div>${d.paper ? article(d) : plain(d)}${fin ? mvpBox(I.leagues.find(l => l.s === d.s)) : ''}
+  <section><h2>${fin ? `第${d.s}シリーズの最終順位` : '順位表'}</h2><table><thead><tr><th>順位</th><th class="l">チーム</th><th>勝</th><th>敗</th><th>セット差</th></tr></thead><tbody>${d.table.map((t, i) => `<tr><td class="num">${i + 1}</td><td class="l wrap"><button class="name" data-go="t/${idOf(t.name)}">${chip(idOf(t.name))}${esc(t.name)}</button></td><td class="num">${t.w}</td><td class="num">${t.l}</td><td class="num">${t.s > 0 ? '+' : t.s < 0 ? '−' : ''}${Math.abs(t.s)}</td></tr>`).join('')}</tbody></table></section></div>
+  <div><section><h2>明日の対戦${fin ? `<small>第${d.s + 1}シリーズの開幕戦</small>` : ''}</h2><ul class="rows">${LG.next.map(([a, b]) => `<li><div class="game"><span>${tm(a)}</span><span class="soft">対</span><span>${tm(b)}</span></div>${fin ? '' : `<p class="soft" style="text-align:center">${T(a).rank}位（${T(a).w}勝${T(a).l}敗）と${T(b).rank}位（${T(b).w}勝${T(b).l}敗）</p>`}</li>`).join('')}</ul></section>
+  <section><h2>個人ランキング${fin ? `<small>第${d.s}シリーズの最終</small>` : ''}</h2>${R.length ? `<div class="ranks">${R.map(([n, L]) => `<div><h3>${n}</h3><ol>${L.map((x, i) => `<li class="${i ? '' : 'first'}"><span class="num">${i + 1}</span><span>${i ? '' : face(ALL.get(x[0]))}${nm(x[0]) || esc(x[1])}　<span class="soft">${esc(T(x[2]).short)}</span></span><span class="num">${x[3]}</span></li>`).join('')}</ol></div>`).join('')}</div>` : '<p>個人成績は、次の試合から集計が始まります。</p>'}${fin ? '' : `<p class="soft">${since()}</p>`}<button data-stats="1" style="margin-top:10px">全選手を見る</button></section>
   ${topics(d)}
   <section><h2>これまでの優勝</h2>${I.leagues.some(l => l.champ) ? `<table><thead><tr><th class="l">チーム</th><th>優勝</th></tr></thead><tbody>${LG.teams.map(t => [t, cups(t.name)]).filter(x => x[1]).sort((a, b) => b[1] - a[1]).map(([t, n]) => `<tr><td class="l wrap">${chip(t.id)}${esc(t.name)}</td><td class="num">${n}回</td></tr>`).join('')}</tbody></table><ul class="rows" style="margin-top:14px">${I.leagues.filter(l => l.champ).slice(-12).reverse().map(l => `<li><p>第${l.s}シリーズ　<b>${esc(l.champ)}</b></p>${l.mvp && ALL.get(l.mvp.p) ? `<div class="who mvr">${face(ALL.get(l.mvp.p))}<div><small>MVP</small><br>${nm(l.mvp.p)}　<span class="soft">${l.mvp.role}</span></div></div>` : ''}</li>`).join('')}</ul>` : '<p>最初のシリーズが終わると、優勝チームがここに並びます。</p>'}</section></div></div>`;
 }

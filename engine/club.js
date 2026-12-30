@@ -46,14 +46,14 @@ const CLUB = ((VB) => {
   function fixture(G) { const key = x => Math.min(x[0], x[1]) + '-' + Math.max(x[0], x[1]), was = new Set((G.rounds[G.rounds.length - 1] || []).map(key)); for (let k = 0; k < 50; k++) { G.order = shuffle([1, 2, 3, 4, 5, 6, 7]); if (!pairs(G, 0).some(x => was.has(key(x)))) return; } }
 
   const heal = p => { delete p.hurt; delete p.ail; };
-  // 次の日へ。1周(7試合)が終わったら、次の順番を決める。28試合が終わったら、次は総括の日(phase: 'season')で、けがも治る
-  function nextDay(G) {
-    if (G.mi === rounds(G) - 1) { G.phase = 'season'; G.teams.forEach(T => T.p.forEach(heal)); return; }
-    if ((G.mi + 1) % G.order.length === 0) fixture(G); G.mi++; api.daily(G);
-  }
-  function newSeason(G) { G.season++; G.mi = 0; fixture(G); G.rounds = []; G.phase = 'prep'; api.daily(G); }
+  // 試合のあとの片付け。1周(7試合)が終わったら、次の順番を決める。28試合が終わったら phase を 'season' にして、順位と成績は次の日まで残す
+  function nextDay(G) { if ((G.mi + 1) % G.order.length === 0) fixture(G); if (G.mi === rounds(G) - 1) G.phase = 'season'; else G.mi++; api.daily(G); }
+  // 新しいシリーズへ。最後の試合の次の日の初めに切り替える。けがはそのまま持ち越す
+  function newSeason(G) { G.season++; G.mi = 0; G.rounds = []; G.phase = 'prep'; }
+  // 次の日の組み合わせ
+  const coming = G => pairs(G, G.phase === 'season' ? 0 : G.mi);
   function fresh() { const G = { v: 3, season: 1, mi: 0, order: [], rounds: [], phase: 'prep', target: 25, bo: 3, teams: [] }; api.setup(G); fixture(G); return G; }
   // cond・lean は choushi.js、worn は stamina.js、naming は people.js が入れる
-  const api = { cond: () => 0, lean: () => 0, worn: () => 0, LAPS, SK, WT, ROLE, SPOT, REL, REF, ri, clamp, pick, ovr, rollTrait, total, sum, fitSum, deal, mean, side, level, newMatch, play, worth, rounds, lap, series, pairs, table, fixture, heal, nextDay, newSeason, fresh }; return api;
+  const api = { cond: () => 0, lean: () => 0, worn: () => 0, LAPS, SK, WT, ROLE, SPOT, REL, REF, ri, clamp, pick, ovr, rollTrait, total, sum, fitSum, deal, mean, side, level, newMatch, play, worth, rounds, lap, series, pairs, coming, table, fixture, heal, nextDay, newSeason, fresh }; return api;
 })(typeof module !== 'undefined' ? require('./engine.js') : VB);
 if (typeof module !== 'undefined') module.exports = CLUB;

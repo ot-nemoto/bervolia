@@ -25,7 +25,7 @@ function summary(W) { // ページ全体で使うもの。チームと選手は 
 function baseline(W) { for (const [id, { p, club }] of L8.world(W.G)) { const f = path.join(OUT, 'players', id + '.json'); if (!fs.existsSync(f)) write(f, { id, name: p.name, log: [entry(p, W.no, W.last, null)], ev: [], club }); } }
 // 観戦できる日。ページに載せるのは直近 KEEP 日分で、それより古い記録は R2 にだけ残る
 function replays() { if (!fs.existsSync(RPD)) return []; const L = [...new Set(fs.readdirSync(RPD).filter(f => f.endsWith('.gz')).map(f => f.slice(0, 10)))].sort(), old = new Set(L.slice(0, -KEEP)); for (const f of fs.readdirSync(RPD)) if (old.has(f.slice(0, 10))) fs.unlinkSync(path.join(RPD, f)); return L.slice(-KEEP); }
-// 最終順位を残していなかったころのシリーズに、総括の日の日報から足す。日報を消す前に行う
+// 最終順位を残していなかったころのシリーズに、終わった日の日報から足す。日報を消す前に行う
 function standings(W) { for (const l of W.leagues) if (!l.rank && l.d) { const t = read(path.join(OUT, 'days', l.d + '.json'), {}).table; if (t) l.rank = t.map(x => [VB.CLUBS.findIndex(c => c.name === x.name), x.w, x.l, x.s]); } }
 // 日報は、直近 KEEP 日分だけを残す
 function trim() { const dir = path.join(OUT, 'days'); if (fs.existsSync(dir)) for (const f of fs.readdirSync(dir).filter(f => /^\d{4}-\d\d-\d\d\.json$/.test(f)).sort().slice(0, -KEEP)) fs.unlinkSync(path.join(dir, f)); }
