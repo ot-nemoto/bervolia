@@ -162,7 +162,7 @@ async function league() {
   return `${dayHead(d)}
   <div class="cols"><div>${d.paper ? article(d) : plain(d)}${fin ? mvpBox(I.leagues.find(l => l.s === d.s)) : ''}
   <section><h2>${fin ? `第${d.s}シリーズの最終順位` : '順位表'}</h2><table><thead><tr><th>順位</th><th class="l">チーム</th><th>勝</th><th>敗</th><th>セット差</th></tr></thead><tbody>${d.table.map((t, i) => `<tr><td class="num">${i + 1}</td><td class="l wrap"><button class="name" data-go="t/${idOf(t.name)}">${chip(idOf(t.name))}${esc(t.name)}</button></td><td class="num">${t.w}</td><td class="num">${t.l}</td><td class="num">${t.s > 0 ? '+' : t.s < 0 ? '−' : ''}${Math.abs(t.s)}</td></tr>`).join('')}</tbody></table></section></div>
-  <div><section><h2>明日の対戦${fin ? `<small>第${d.s + 1}シリーズの開幕戦</small>` : ''}</h2><ul class="rows">${LG.next.map(([a, b]) => `<li><div class="game"><span>${tm(a)}</span><span class="soft">対</span><span>${tm(b)}</span></div>${fin ? '' : `<p class="soft" style="text-align:center">${T(a).rank}位（${T(a).w}勝${T(a).l}敗）と${T(b).rank}位（${T(b).w}勝${T(b).l}敗）</p>`}</li>`).join('')}</ul></section>
+  <div><section><h2>明日の対戦${fin ? `<small>第${d.s + 1}シリーズの開幕戦</small>` : ''}</h2><ul class="rows">${LG.next.map(([a, b]) => `<li><div class="game"><span>${tm(a)}</span><span></span><span>${tm(b)}</span></div>${fin ? '' : `<p class="soft" style="text-align:center">${T(a).rank}位（${T(a).w}勝${T(a).l}敗）と${T(b).rank}位（${T(b).w}勝${T(b).l}敗）</p>`}</li>`).join('')}</ul></section>
   <section><h2>個人ランキング${fin ? `<small>第${d.s}シリーズの最終</small>` : ''}</h2>${R.length ? `<div class="ranks">${R.map(([n, L]) => `<div><h3>${n}</h3><ol>${L.map((x, i) => `<li class="${i ? '' : 'first'}"><span class="num">${i + 1}</span><span>${i ? '' : face(ALL.get(x[0]))}${nm(x[0]) || esc(x[1])}　<span class="soft">${esc(T(x[2]).short)}</span></span><span class="num">${x[3]}</span></li>`).join('')}</ol></div>`).join('')}</div>` : '<p>個人成績は、次の試合から集計が始まります。</p>'}${fin ? '' : `<p class="soft">${since()}</p>`}<button data-stats="1" style="margin-top:10px">全選手を見る</button></section>
   ${topics(d)}
   <section><h2>これまでの優勝</h2>${I.leagues.some(l => l.champ) ? `<table><thead><tr><th class="l">チーム</th><th>優勝</th></tr></thead><tbody>${LG.teams.map(t => [t, cups(t.name)]).filter(x => x[1]).sort((a, b) => b[1] - a[1]).map(([t, n]) => `<tr><td class="l wrap">${chip(t.id)}${esc(t.name)}</td><td class="num">${n}回</td></tr>`).join('')}</tbody></table><ul class="rows" style="margin-top:14px">${I.leagues.filter(l => l.champ).slice(-12).reverse().map(l => `<li><p>第${l.s}シリーズ　<b>${esc(l.champ)}</b></p>${l.mvp && ALL.get(l.mvp.p) ? `<div class="who mvr">${face(ALL.get(l.mvp.p))}<div><small>MVP</small><br>${nm(l.mvp.p)}　<span class="soft">${l.mvp.role}</span></div></div>` : ''}</li>`).join('')}</ul>` : '<p>最初のシリーズが終わると、優勝チームがここに並びます。</p>'}</section></div></div>`;
@@ -170,12 +170,14 @@ async function league() {
 
 /* ---------- 切り替え ---------- */
 const TAB = [['', 'リーグ'], ['teams', 'チーム'], ['players', '選手'], ['guide', '手引き']];
+// ブラウザのタイトルに出すページの名前。k と a は、アドレスの # の後ろを / で分けたもの
+const titled = (k, a) => ({ t: () => T(a).name, s: () => `${T(a).name}の試合`, p: () => ALL.get(a).name, team: () => '選手' }[k] || (() => (TAB.find(([id]) => id === k) || TAB[0])[1]))();
 async function show(keep) {
   const was = location.hash, [k, a] = here().split('/'), tab = { d: '', g: '', p: 'players', t: 'teams', s: 'teams' }[k] ?? (k || ''); tip.hidden = true;
   $('#nav').innerHTML = TAB.map(([id, n]) => `<button data-go="${id}" ${id === tab ? 'aria-current="page"' : ''}>${n}</button>`).join('');
-  let h; try { h = await ({ s: () => teamDay(a), teams, t: () => teamPage(a), players, team: players, p: () => player(a), guide: () => GUIDE.page({ FN, LG, I, face, nm, esc, ALL }) }[k] || (() => league()))(); } catch (e) { h = '<p>この記録は見つかりませんでした。上の「リーグ」から、最新のページに戻れます。</p>'; }
+  let h, name = 'Bervolia'; try { name = `${titled(k, a)} | Bervolia`; h = await ({ s: () => teamDay(a), teams, t: () => teamPage(a), players, team: players, p: () => player(a), guide: () => GUIDE.page({ FN, LG, I, face, nm, esc, ALL }) }[k] || (() => league()))(); } catch (e) { h = '<p>この記録は見つかりませんでした。上の「リーグ」から、最新のページに戻れます。</p>'; }
   if (was !== location.hash) return; // 読み込みの間に、ほかのページへ移っていた
-  const near = k === 'p' && around(a); $('#step').hidden = !near; $('#step').innerHTML = near ? stepBar(near) : ''; document.documentElement.style.setProperty('--nav', $('#nav').offsetHeight + 'px');
+  document.title = name; const near = k === 'p' && around(a); $('#step').hidden = !near; $('#step').innerHTML = near ? stepBar(near) : ''; document.documentElement.style.setProperty('--nav', $('#nav').offsetHeight + 'px');
   $('#main').innerHTML = h; if (!keep) scrollTo(0, 0);
 }
 document.addEventListener('click', e => {
