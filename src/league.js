@@ -42,7 +42,6 @@ function news(W, games, was, now, star, w, champ) {
   L.push(`この日もっとも活躍したのは、${short(star.club)}の${star.name}。${[star.pt && `${star.pt}得点`, star.bk && `ブロック${star.bk}`, star.dg && `好守${star.dg}`, star.as > 5 && `アシスト${star.as}`].filter(Boolean).join('、')}を記録した。`); if (fulls) L.push(`フルセットにもつれた試合は${fulls}つ。`);
   const t = pick(H.filter(h => (used[h] || 0) <= Math.min(...H.map(h => used[h] || 0)))); used[t] = W.no; return { head: t, lead: L };
 }
-const closing = (tb, s) => ({ head: `第${s}シリーズは${tb[0].name}が優勝`, lead: [`${tb[0].name}が${tb[0].w}勝${tb[0].l}敗で第${s}シリーズを制した。2位は${tb[1].name}、3位は${tb[2].name}。`, `次の第${s + 1}シリーズで、8チームが再び競い合う。`] });
 
 /* ---------- けが ---------- */
 function hurts(W, day) { // 新しいけが人を day.note に書く
@@ -62,6 +61,6 @@ function summary(W) {
     // hurt: けがの残りの試合数・名前・全部で休む試合数。重さをつける前のけがは、残りだけ
     // role: 一番新しい試合で就いたポジション(先発の7人だけ) / ovr: そのポジションでの総合力
     players: P.map(p => ({ id: p.pid, name: p.name, nat: p.nat, ...(F.includes(p) ? { role: p.role, ovr: r1(C.ovr(p, p.role)) } : {}), h: p.h, sk: C.SK.map(k => Math.round(p[k])), tr: p.tr.map(t => VB.TRAIT[t][0]), bg: p.bg || [], cd: CD.show(W, p), hp: Math.round(SM.left(p) * 100), first: F.includes(p), ...(p.sub ? { sub: 1 } : {}), hurt: p.hurt ? { left: p.hurt, ...(p.ail ? { name: p.ail[0], of: p.ail[1] } : {}) } : false, st: W.st[p.pid] && W.st[p.pid].s === G.season ? W.st[p.pid].a : null, c: W.st[p.pid] ? W.st[p.pid].c : null })).sort((a, b) => at(a) - at(b) || total(b) - total(a))}; });
-  return { v: 1, s: G.season, w: G.rounds.length, teams, next: G.phase === 'season' ? [] : C.pairs(G), from: W.stFrom.s === G.season && W.stFrom.w > 1 ? W.stFrom.w : 0 };
+  return { v: 1, s: G.season, w: G.rounds.length, teams, next: C.coming(G), from: W.stFrom.s === G.season && W.stFrom.w > 1 ? W.stFrom.w : 0 };
 }
-module.exports = { crown, streak, rosters, ensure, world, playAll, hurts, summary, closing, short };
+module.exports = { crown, streak, rosters, ensure, world, playAll, hurts, summary, short };

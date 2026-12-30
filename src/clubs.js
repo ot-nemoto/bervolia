@@ -16,7 +16,6 @@ const VOICE = [ // 並びは C.BOSS と同じ
   { win: ['サーブは、誰にも邪魔されない唯一の攻撃です。そこで勝ちました。', '相手のレシーブが下を向いた。あの瞬間に決まりです。', '攻めて打った失敗は責めません。だから、あの1本が出る。', '毎日300本。その成果が出ただけです。'], lose: ['サーブが甘かった。それで全部です。', '入れにいくサーブでは、何も起きない。', '崩しきれなければ、力負けする。課題は明らかです。', '明日はサーブだけで2時間やります。'] },
   { win: ['若い子たちが、自分の力でつかんだ勝利です。', '昨日の失敗が、今日の1点になりました。', '伸びる音が聞こえるようです。楽しみなチームですよ。', 'あの子たちの明日は、今日よりもっと良くなります。'], lose: ['若さが出ました。でも、若さは直ります。', '転んだ数だけ、強くなってもらいます。', 'ベンチで目を真っ赤にしていました。ああいう子は伸びます。', '3年後に笑うための負けもあります。'] },
   { win: ['今日のヒーローは全員です。きれいごとではなく、本当に。', '誰が出ても同じバレーができる。それがうちの強みです。', '1人が10点取るより、5人が2点ずつ取る。そういうチームです。', 'つなぎの1本に、拍手を送ってください。'], lose: ['全員で負けました。誰か1人のせいではありません。', '困ったとき、頼れる形がなかった。それも全員で作ります。', '声が途切れました。うちは、声が切れたら終わりです。', 'みんなでもう一度、同じ方を向き直します。'] }];
-const SEASON = { up: ['胸を張れるシリーズでした。次は追われる側です。', '選手たちがよく戦いました。この位置を、当たり前にしたい。'], mid: ['手応えと課題が、半分ずつです。', 'あと1つか2つ、勝ちたい試合がありました。'], low: ['苦しいシリーズでした。でも、下を向いている時間はありません。', '結果がすべてです。やり方から見直します。'] };
 
 /* ---------- 記事 ---------- */
 const OPEN = ['{r}第{w}節、{f}は{o}と対戦し、セットカウント{a}対{c}で{v}。', '{f}は{r}第{w}節で{o}と顔を合わせ、{a}対{c}で{v}。', '{o}を相手にした第{w}節。{f}は{a}対{c}で{v}。'];
@@ -32,7 +31,7 @@ function match(W, x) { // x: { games, flows, was, now, streak, next, w, rkn, nam
     const A = W8.article({ pick: say, me: short(id), win, sets, won, flow, opp: o, best, ace, streak: s }), lead = [fill(say(OPEN), { r: x.rkn, w: x.w, f: full(id), o, a: won[0], c: won[1], v: win ? '勝利した' : '敗れた' })]; if (A.scene) lead.push(A.scene);
     const st = [best.kl && `スパイク${best.kl}`, best.bk && `ブロック${best.bk}`, best.ace && `サービスエース${best.ace}`].filter(Boolean).join('、'); const hero = fill(say(STAR[best.role === 'L' ? 'L' : best.role === 'S' && best.pt < 8 ? 'S' : win ? 'w' : 'l']), { ...best, n: best.name, st }); lead.push(hero);
     if (win && x.w > 2 && before - foeRank >= 4) lead.push(`${foeRank}位の${o}を破る、価値ある1勝だ。`);
-    const place = x.w > 1 && rank !== before ? `順位は${before}位から${rank}位に${rank < before ? '上がった' : '下がった'}。` : `順位は${rank}位。`; lead.push(place); if (x.champ && x.champ.id === id) lead.push(`${x.rkn}の優勝が決まった。`); const nx = x.next(id); if (nx !== null) lead.push(fill(say(NEXT), { o: short(nx), p: x.now.indexOf(nx) + 1 }));
+    const place = x.w > 1 && rank !== before ? `順位は${before}位から${rank}位に${rank < before ? '上がった' : '下がった'}。` : `順位は${rank}位。`; lead.push(place); if (x.champ && x.champ.id === id) lead.push(`${x.rkn}の優勝が決まった。`); const nx = x.next(id); if (x.fin) lead.push(`明日から第${x.fin + 1}シリーズ。初戦の相手は${short(nx)}。`); else lead.push(fill(say(NEXT), { o: short(nx), p: x.now.indexOf(nx) + 1 }));
     out.push({ id, g: i, head: title(x.champ, id, win, A.head), scene: A.scene, star: hero, rank: place, lead, say: say(VOICE[id][win ? 'win' : 'lose']), boss: C.BOSS[id].name });
   }
   return out;
@@ -49,8 +48,4 @@ function diaries(W, day) {
     const L = g.st[me].map(r => r[0]).filter(p => name.has(p)), no = W.no % Math.max(1, L.length); for (const p of [...L.slice(no), ...L.slice(0, no)]) put(p, win ? 'win' : 'lose');
   }
 }
-function review(W, x) { // x: { table, s }
-  const day = new Set(), n = x.table.length; return x.table.map((t, k) => { const id = t.id, say = chooser(W, id, day), r = k + 1, lead = [`${full(id)}の第${x.s}シリーズは、${t.w}勝${t.l}敗の${r}位で幕を閉じた。`];
-    return { id, g: -1, head: r === 1 ? `第${x.s}シリーズを制覇、${t.w}勝${t.l}敗で優勝` : r <= 3 ? `${r}位で第${x.s}シリーズを終える、上位を守る` : r <= 5 ? `第${x.s}シリーズは${r}位、中位から次をうかがう` : `苦しんだ第${x.s}シリーズ、${r}位で終える`, lead, say: say(SEASON[r <= 3 ? 'up' : r <= 5 ? 'mid' : 'low']), boss: C.BOSS[id].name, diary: [] }; }).sort((a, b) => a.id - b.id);
-}
-module.exports = { title, match, diaries, review, chooser, short, full, fill };
+module.exports = { title, match, diaries, chooser, short, full, fill };
