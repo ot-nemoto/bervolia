@@ -58,7 +58,7 @@ document.addEventListener('pointermove', e => { const s = e.target.closest && e.
 document.addEventListener('scroll', hide, { passive: true });
 
 // 日付の下に出す、シリーズと節。1周は7試合
-const when = d => `第${d.s}シリーズ 第${d.w}節（${d.fin ? '最終節' : `${Math.ceil(d.w / 7)}周目`}）`;
+const when = d => `第${d.s}シリーズ 第${d.w}節${d.fin ? '（最終節）' : ''}`;
 
 /* ---------- 今日 ---------- */
 const flowChart = (d, i) => { let v = 0, a = 0, b = 0; const pts = [[0, 0, '0対0']]; [...d.flow[i]].forEach((c, j) => { +c ? b++ : a++; v = a - b; pts.push([j + 1, v, `${a}対${b}`]); }); return `<div><h3>第${i + 1}セット <span class="num" style="font-size:20px">${d.sets[i].join('–')}</span></h3>${line(pts, { w: 300, h: 130, zero: 1, r: 8, label: `第${i + 1}セットの点差の動き。${d.sets[i].join('対')}` })}</div>`; };
