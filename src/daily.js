@@ -1,4 +1,5 @@
 // 使い方: node src/daily.js [YYYY-MM-DD]  … 前回の翌日から指定日(省略時は日本時間の今日)まで、1日ずつ進めて保存する。
+//         node src/daily.js next … 日付に関係なく、1日だけ進める / stay … 進めずに、ページのデータだけを今のプログラムで作り直す(開発は1日に4回進むので、この2つを使う)
 // 今日の分が終わっていれば何もしない。実行が飛んだ日は、まとめて追いつく(最大 MAX 日)。
 const fs = require('fs'), path = require('path'), { C, VB } = require('./game.js'), { create, run, table } = require('./day.js'), L8 = require('./league.js'), NM = require('./names.js'), { mix } = require('./people.js'), { migrate } = require('./tokusei.js'), CD = require('./choushi.js'), SR = require('./series.js'), SM = require('./stamina.js'), JP = require('./jump.js'), CT = require('./cast.js'), ONE = require('./one.js'), { seed } = require('./random.js');
 const ROOT = process.env.SHIOMI_DIR || path.join(__dirname, '..'), STATE = path.join(ROOT, 'data/state.json'), OUT = path.join(ROOT, 'site/data'), RPD = path.join(OUT, 'replays'), KEEP = 7, LOG = 30, EV = 60, MAX = 14, DAY = 864e5;
@@ -37,12 +38,17 @@ function names(W) {
   const until = [W.named, W.mix.d].sort().pop(), fix = NM.swap(W.mix.m); if (until) NM.replays(RPD, until, s => fix(NM.rename(s))); W = CT.migrate(W, OUT); CT.replays(W, RPD); return W;
 }
 function main(until = jst()) {
+  let W = read(STATE, null); if (until === 'next' || until === 'stay') until = !W || !W.last ? jst() : until === 'next' ? plus(W.last, 1) : W.last;
   if (!/^\d{4}-\d\d-\d\d$/.test(until)) throw Error('日付は YYYY-MM-DD で指定してください');
-  let W = read(STATE, null); if (W) { ONE.migrate(W); W = names(W); } let d = W && W.last ? plus(W.last, 1) : until, n = 0; if (!W) W = { ...create(process.env.SHIOMI_SEED || 'shiomi'), named: '' };
+  if (W) { ONE.migrate(W); W = names(W); } let d = W && W.last ? plus(W.last, 1) : until, n = 0; if (!W) W = { ...create(process.env.SHIOMI_SEED || 'shiomi'), named: '' };
   // 前の版のデータを直す(W.lh・p.lh は、なくした利き手の印)。今日の分が終わっていて、次の日に進まないときも要る
   seed(`${W.seed}:特性`); migrate(W); SR.migrate(W); SM.migrate(W); JP.migrate(W); L8.ensure(W); if (W.lh) { delete W.lh; for (const p of W.G.teams.flatMap(T => T.p)) delete p.lh; } if (W.last) CD.start(W, W.last); for (const T of W.G.teams) if (!T.p.some(p => p.sub)) C.bench(T.p.slice(7)); standings(W); if (W.last) baseline(W); if (d > until) console.log(`${W.last} まで進んでいます。今日の分は終わっています。`);
   for (; d <= until && n < MAX; d = plus(d, 1), n++) { const day = run(W, d); publish(W, day); console.log(`${d} ${day.no}日目 ${day.lg.head}`); }
   write(path.join(OUT, 'index.json'), summary(W)); write(path.join(OUT, 'league.json'), L8.summary(W)); write(STATE, W); trim(); return n;
 }
-module.exports = { main, plus };
+// 今の160人のまま、1日目の前に戻す。前のデータは手元から消える(R2 には控えが残る)。使い方は src/restart.js
+function restart() {
+  const W = { ...create('shiomi', CT.begin()), named: '' }; JP.migrate(W); fs.rmSync(OUT, { recursive: true, force: true }); write(STATE, W);
+}
+module.exports = { main, plus, restart };
 if (require.main === module) main(process.argv[2]);
