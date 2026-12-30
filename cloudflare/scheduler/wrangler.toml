@@ -1,4 +1,4 @@
-# 毎朝の実行(本番と開発)を動かす Worker。andarigo の cloudflare/scheduler と同じ作り
+# 日報の更新(本番は毎朝、開発は6時間おき)を動かす Worker。andarigo の cloudflare/scheduler と同じ作り
 name = "bervolia-scheduler"
 main = "src/index.js"
 compatibility_date = "2026-11-01"
@@ -7,8 +7,8 @@ workers_dev = false
 preview_urls = false
 
 [triggers]
-# 毎日 21:17 UTC = 日本時間 6:17。Cron Trigger はアカウント全体で数に限りがあるので、1つだけ使う
-crons = ["17 21 * * *"]
+# 日本時間 0:17・6:17・12:17・18:17。本番を動かすのは 6:17(21:17 UTC)だけで、src/scheduler.js が時刻を見て決める。Cron Trigger はアカウント全体で数に限りがあるので、1つだけ使う
+crons = ["17 3,9,15,21 * * *"]
 
 [vars]
 REPOSITORY = "ot-nemoto/bervolia"

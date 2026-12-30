@@ -49,9 +49,9 @@
   /* ---------- 毎日 ---------- */
   // けがは試合のたびに、20人の誰にでも同じ割合で起きる(hurt: あと何試合休むか、ail: [けがの名前, 全部で何試合休むか])。試合ができなくなる、7人を下回るけがだけは起きない。その日の試合を休んでいた選手にも起きない
   const HURT = .01;
-  // けがの重さ: 割合, 休む試合数(最少・最多), けがの名前。シリーズが終わると全員治るので、休むのは残りの試合まで
+  // けがの重さ: 割合, 休む試合数(最少・最多), けがの名前。シリーズの切れ目をまたぐときは、そのまま持ち越す
   const AIL = [[.7, 1, 3, ['太ももの打撲', '突き指', '腰の張り']], [.25, 4, 7, ['足首のねんざ', '肩の炎症', 'ひざの炎症']], [.05, 8, 14, ['ふくらはぎの肉離れ', '太ももの肉離れ', '足首の重いねんざ']]];
-  const injure = (G, p) => { let r = R(); const [, a, b, L] = AIL.find(x => (r -= x[0]) < 0) || AIL[0]; p.hurt = Math.min(ri(a, b), C.rounds(G) - G.mi); p.ail = [C.pick(L), p.hurt]; };
-  C.daily = G => { for (const { p: P } of G.teams) { const well = P.filter(p => !p.hurt); for (const p of P) if (p.hurt && --p.hurt <= 0) C.heal(p); if (G.mi) for (const p of well) if (R() < HURT && P.filter(q => !q.hurt).length > 7) injure(G, p); } };
+  const injure = p => { let r = R(); const [, a, b, L] = AIL.find(x => (r -= x[0]) < 0) || AIL[0]; p.hurt = ri(a, b); p.ail = [C.pick(L), p.hurt]; };
+  C.daily = G => { for (const { p: P } of G.teams) { const well = P.filter(p => !p.hurt); for (const p of P) if (p.hurt && --p.hurt <= 0) C.heal(p); for (const p of well) if (R() < HURT && P.filter(q => !q.hurt).length > 7) injure(p); } };
   Object.assign(C, { STAY, HURT, AIL, put, tidy, bench, score });
 })(typeof module !== 'undefined' ? require('./club.js') : CLUB, typeof module !== 'undefined' ? require('./engine.js') : VB);

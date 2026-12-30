@@ -1,14 +1,21 @@
-# 1日進めて結果を保存し、Cloudflare Pages のページを更新する。毎朝、Cloudflare の Worker(cloudflare/scheduler)が workflow_dispatch で動かす。
+# 1日進めて結果を保存し、Cloudflare Pages のページを更新する。Cloudflare の Worker(cloudflare/scheduler)が workflow_dispatch で、本番は毎朝、開発は6時間おきに動かす。
 # 起動したブランチのゲームを進める: master = 本番、develop = 開発。データは R2 の中で別々に持つ。
-# master・develop への変更でも動く。同じ日は二重に進まないので、何度動かしてもよい。
+# master・develop への変更でも動く。本番は日本時間の今日まで進むので、何度動かしても同じ日は二重に進まない。
+# 開発は、workflow_dispatch で動かすたびに1日進み、変更で動いたときは進まない。ゲームの中の日付は、本当の日付より先に進む。
 name: 日報を更新
 on:
   workflow_dispatch:
+    inputs:
+      restart:
+        description: '最初からやり直すときだけ、「本番を最初から」か「開発を最初から」と入れる。ふだんは空のまま'
+        required: false
+        type: string
   push:
     branches: [master, develop]
 concurrency:
   group: daily-${{ github.ref_name }}
   cancel-in-progress: false
+  queue: max # 待っている実行を取り消さない。1日進む・進まない・やり直しは、結果がそれぞれ違う
 permissions:
   contents: read
   pull-requests: read # 版を決めるときに、取り込んだ PR のラベルを読む
@@ -34,7 +41,18 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: bash cloudflare/state.sh get
       - run: npm test
-      - run: npm run daily
+      # 前のデータの控えは R2 の snapshots/ に残る。state-replays を消すのは、同じ日付の観戦の記録を、新しいもので置き換えるため
+      - name: 最初からやり直す
+        if: github.event_name == 'workflow_dispatch' && inputs.restart != ''
+        env:
+          WORD: ${{ inputs.restart }}
+        run: |
+          node src/restart.js "$WORD"
+          rm -f "$RUNNER_TEMP/state-replays"
+      - name: 1日進める
+        env:
+          HOW: ${{ github.ref_name == 'develop' && (github.event_name == 'workflow_dispatch' && 'next' || 'stay') || '' }}
+        run: if [ -n "$HOW" ]; then node src/daily.js "$HOW"; else npm run daily; fi
       - name: R2 に保存
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

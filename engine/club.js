@@ -22,8 +22,8 @@ const CLUB = ((VB) => {
   const deal = (p, r) => { SK.forEach((k, i) => p[k] = SHAPE[r][i] + (R() + R() + R() - 1.5) * 18); return fitSum(p); };
 
   /* ---------- 試合 ---------- */
-  // その日の先発7人の姿。調子(src/choushi.js)と疲れ(src/stamina.js)の分を、能力の写しに直接足し引きする
-  const side = (G, i) => ({ ...VB.CLUBS[i], p: G.teams[i].p.slice(0, 7).map(p => { const q = { ...p, f: 0, st: {} }, v = api.cond(q) - api.worn(q); SK.forEach(k => q[k] += v); return q; }) });
+  // その日の先発7人の姿。調子(src/choushi.js)と疲れ(src/stamina.js)の分を、能力の写しに直接足し引きする。技を使えるか(js: ジャンプサーブ、tw: ツーアタック、sr: スーパーレシーブ、fl: 無回転サーブ、fe: フェイント、kb: キルブロック)は、足し引きする前の能力で決める
+  const side = (G, i) => ({ ...VB.CLUBS[i], p: G.teams[i].p.slice(0, 7).map(p => { const q = { ...p, f: 0, st: {}, js: VB.jumper(p), tw: VB.twoer(p), sr: VB.saves(p), fl: VB.floats(p), fe: VB.feints(p), kb: VB.kills(p) }, v = api.cond(q) - api.worn(q); SK.forEach(k => q[k] += v); return q; }) });
   // 判定の基準。能力ごとに、その能力を使うポジションの先発(両チーム)の平均を出し、いつも REF の高さで試合をしたことにする
   const REL = { atk: ['OH', 'MB', 'OP'], blk: ['OH', 'MB', 'OP'], srv: ['S', 'OH', 'MB', 'OP'], rec: ['OH', 'L'], set: ['S'], jmp: ['OH', 'MB', 'OP'] };
   const REF = { atk: 76.7, blk: 67.9, srv: 62, rec: 74.8, set: 84.3, jmp: 60 }; // 決まり方のつり合いを決める高さ。新しい世界の始まりの先発に近い
@@ -46,14 +46,14 @@ const CLUB = ((VB) => {
   function fixture(G) { const key = x => Math.min(x[0], x[1]) + '-' + Math.max(x[0], x[1]), was = new Set((G.rounds[G.rounds.length - 1] || []).map(key)); for (let k = 0; k < 50; k++) { G.order = shuffle([1, 2, 3, 4, 5, 6, 7]); if (!pairs(G, 0).some(x => was.has(key(x)))) return; } }
 
   const heal = p => { delete p.hurt; delete p.ail; };
-  // 次の日へ。1周(7試合)が終わったら、次の順番を決める。28試合が終わったら、次は総括の日(phase: 'season')で、けがも治る
-  function nextDay(G) {
-    if (G.mi === rounds(G) - 1) { G.phase = 'season'; G.teams.forEach(T => T.p.forEach(heal)); return; }
-    if ((G.mi + 1) % G.order.length === 0) fixture(G); G.mi++; api.daily(G);
-  }
-  function newSeason(G) { G.season++; G.mi = 0; fixture(G); G.rounds = []; G.phase = 'prep'; api.daily(G); }
+  // 試合のあとの片付け。1周(7試合)が終わったら、次の順番を決める。28試合が終わったら phase を 'season' にして、順位と成績は次の日まで残す
+  function nextDay(G) { if ((G.mi + 1) % G.order.length === 0) fixture(G); if (G.mi === rounds(G) - 1) G.phase = 'season'; else G.mi++; api.daily(G); }
+  // 新しいシリーズへ。最後の試合の次の日の初めに切り替える。けがはそのまま持ち越す
+  function newSeason(G) { G.season++; G.mi = 0; G.rounds = []; G.phase = 'prep'; }
+  // 次の日の組み合わせ
+  const coming = G => pairs(G, G.phase === 'season' ? 0 : G.mi);
   function fresh() { const G = { v: 3, season: 1, mi: 0, order: [], rounds: [], phase: 'prep', target: 25, bo: 3, teams: [] }; api.setup(G); fixture(G); return G; }
   // cond・lean は choushi.js、worn は stamina.js、naming は people.js が入れる
-  const api = { cond: () => 0, lean: () => 0, worn: () => 0, LAPS, SK, WT, ROLE, SPOT, REL, REF, ri, clamp, pick, ovr, rollTrait, total, sum, fitSum, deal, mean, side, level, newMatch, play, worth, rounds, lap, series, pairs, table, fixture, heal, nextDay, newSeason, fresh }; return api;
+  const api = { cond: () => 0, lean: () => 0, worn: () => 0, LAPS, SK, WT, ROLE, SPOT, REL, REF, ri, clamp, pick, ovr, rollTrait, total, sum, fitSum, deal, mean, side, level, newMatch, play, worth, rounds, lap, series, pairs, coming, table, fixture, heal, nextDay, newSeason, fresh }; return api;
 })(typeof module !== 'undefined' ? require('./engine.js') : VB);
 if (typeof module !== 'undefined') module.exports = CLUB;
