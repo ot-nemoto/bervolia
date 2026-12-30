@@ -1,5 +1,5 @@
 // ファン向けの表示。data/ のJSONを読むだけで、表示の設定と観戦した試合は、この端末だけに保存する。
-const FN = { S: 'セッター', OH: 'アウトサイドヒッター', MB: 'ミドルブロッカー', OP: 'オポジット', L: 'リベロ' }, RO = Object.keys(FN), full = r => `${FN[r]}（${r}）`, SK = ['スパイク', 'ブロック', 'サーブ', 'レシーブ', 'トス', 'スタミナ', 'ジャンプ'], SID = { atk: 0, blk: 1, srv: 2, rec: 3, set: 4, sta: 5, jmp: 6 };
+const FN = { S: 'セッター', OH: 'アウトサイドヒッター', MB: 'ミドルブロッカー', OP: 'オポジット', L: 'リベロ' }, RO = Object.keys(FN), SK = ['スパイク', 'ブロック', 'サーブ', 'レシーブ', 'トス', 'スタミナ', 'ジャンプ'], SID = { atk: 0, blk: 1, srv: 2, rec: 3, set: 4, sta: 5, jmp: 6 };
 const $ = s => document.querySelector(s), esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const store = { get: (k, z) => { try { return JSON.parse(localStorage.getItem('shiomi-daily-' + k)) ?? z; } catch (e) { return z; } }, set: (k, v) => { try { localStorage.setItem('shiomi-daily-' + k, JSON.stringify(v)); } catch (e) { } } };
 // aid: けが中の選手の名前の横に付ける「怪我」の印。今の状態なので、記事や過去の日には出さない。hurtBox: けがの名前と、復帰までのゲージ
@@ -54,7 +54,14 @@ function line(pts, o) { // pts: [横の値, 縦の値, 吹き出し]。1系列�
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.label)}" data-pts="${esc(JSON.stringify(P))}">${g.join('')}${(o.x || []).map(([v, t], i, a) => `<text x="${x(v)}" y="${H - 6}" text-anchor="${a.length < 2 ? 'middle' : i ? i === a.length - 1 ? 'end' : 'middle' : 'start'}">${t}</text>`).join('')}<path class="ln" d="M${P.map(p => p[0] + ' ' + p[1]).join('L')}"/><line class="cur" y1="${T}" y2="${H - B}" hidden/><circle class="dot" r="4.5" cx="${x(e[0])}" cy="${y(e[1])}"/></svg>`;
 }
 const tip = $('#tip'), hide = () => { tip.hidden = true; document.querySelectorAll('.chart').forEach(s => { const P = JSON.parse(s.dataset.pts), e = P[s.dataset.now ?? P.length - 1], c = s.querySelector('.dot'); c.setAttribute('cx', e[0]); c.setAttribute('cy', e[1]); s.querySelector('.cur').setAttribute('hidden', ''); }); };
-document.addEventListener('pointermove', e => { const s = e.target.closest && e.target.closest('.chart'); if (!s) return tip.hidden || hide(); const b = s.getBoundingClientRect(), v = s.viewBox.baseVal.width / b.width, x = (e.clientX - b.left) * v, p = JSON.parse(s.dataset.pts).reduce((a, q) => Math.abs(q[0] - x) < Math.abs(a[0] - x) ? q : a), c = s.querySelector('.dot'), l = s.querySelector('.cur'); c.setAttribute('cx', p[0]); c.setAttribute('cy', p[1]); l.removeAttribute('hidden'); l.setAttribute('x1', p[0]); l.setAttribute('x2', p[0]); tip.textContent = p[2]; tip.hidden = false; const tx = b.left + p[0] / v; tip.style.left = Math.max(8, Math.min(innerWidth - tip.offsetWidth - 8, tx - tip.offsetWidth / 2)) + 'px'; tip.style.top = Math.max(8, b.top + p[1] / v - tip.offsetHeight - 14) + 'px'; });
+// 個性の説明。札の下に出し、下に入らなければ上に出す
+const tell = b => { tip.textContent = b.dataset.tip; tip.hidden = false; tip.style.left = 0; const r = b.getBoundingClientRect(), h = tip.offsetHeight; tip.style.left = Math.max(8, Math.min(document.documentElement.clientWidth - tip.offsetWidth - 8, r.left)) + 'px'; tip.style.top = (r.bottom + 8 + h > innerHeight ? r.top - h - 8 : r.bottom + 8) + 'px'; }, told = e => e.target.closest && e.target.closest('[data-tip]');
+document.addEventListener('click', e => { const b = told(e); if (b) tell(b); });
+document.addEventListener('pointerdown', e => { if (!tip.hidden && !told(e)) hide(); });
+document.addEventListener('focusin', e => { const b = told(e); if (b) requestAnimationFrame(() => requestAnimationFrame(() => { if (document.activeElement === b) tell(b); })); }); // 画面が動いて消えたあとに出す
+document.addEventListener('focusout', e => { if (told(e)) hide(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !tip.hidden) hide(); });
+document.addEventListener('pointermove', e => { const n = told(e); if (n) return tell(n); const s = e.target.closest && e.target.closest('.chart'); if (!s) return tip.hidden || hide(); const b = s.getBoundingClientRect(), v = s.viewBox.baseVal.width / b.width, x = (e.clientX - b.left) * v, p = JSON.parse(s.dataset.pts).reduce((a, q) => Math.abs(q[0] - x) < Math.abs(a[0] - x) ? q : a), c = s.querySelector('.dot'), l = s.querySelector('.cur'); c.setAttribute('cx', p[0]); c.setAttribute('cy', p[1]); l.removeAttribute('hidden'); l.setAttribute('x1', p[0]); l.setAttribute('x2', p[0]); tip.textContent = p[2]; tip.hidden = false; const tx = b.left + p[0] / v; tip.style.left = Math.max(8, Math.min(innerWidth - tip.offsetWidth - 8, tx - tip.offsetWidth / 2)) + 'px'; tip.style.top = Math.max(8, b.top + p[1] / v - tip.offsetHeight - 14) + 'px'; });
 document.addEventListener('scroll', hide, { passive: true });
 
 // 日付の下に出す、シリーズと節。1周は7試合
@@ -123,14 +130,31 @@ function players() {
   <div class="scroll"><table class="list"><thead><tr><th>選手</th>${C.map(([k, n]) => `<th ${k === view.k ? 'aria-sort="descending"' : ''}><button class="sort" data-sort="${k}">${n}${k === view.k ? '▼' : ''}</button></th>`).join('')}</tr></thead><tbody>${L.map(p => `<tr${p.hurt ? ' class="ht"' : ''}><td><div class="who">${face(p, mark(p))}<div>${nm(p.id)}${flag(p)}${aid(p)}<br><span class="soft">${chip(p.club)}${esc(T(p.club).short)}</span></div></div></td>${C.map(([k]) => `<td class="num${k === view.k ? ' on' : ''}">${val(p, k)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></section>`;
 }
 const about = () => `<details><summary>身長とジャンプの見方</summary><p>身長とジャンプを合わせた高さが高いと、スパイクとブロックで有利です。レシーブ・サーブ・トスには関係ありません。サーブが65以上でジャンプが60以上の選手は、ジャンプサーブも打ちます。ほかの技は、手引きにまとめています。</p><p>どの能力が大事かは、ポジションで違います。</p></details>`;
+// 個性のバッジの絵。名前は engine/engine.js の TRAIT と同じ
+const TI = {
+  勝負強い: '<path d="M12 3l2.7 5.7 6.3.8-4.6 4.3 1.2 6.2-5.6-3-5.6 3 1.2-6.2L3 9.5l6.300-.8z"/>', // 星
+  あがり症: '<path d="M12 3c3.500 4.500 6 7.500 6 11a6 6 0 0 1-12 0c0-3.500 2.500-6.500 6-11z"/>', // 汗
+  スロースターター: '<path d="M3 19h4c6 0 8-5 8-14M10.500 9.500L15 5l4.500 4.500"/>', // あとから上がる矢印
+  気分屋: '<path d="M2 12c2.500-9 7.500-9 10 0s7.500 9 10 0"/>', // 波
+  ムードメーカー: '<circle cx="12" cy="12" r="4.500"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>', // 太陽
+  鉄人: '<path d="M12 2.500l8 3v6c0 5-3.500 8.500-8 10-4.500-1.500-8-5-8-10v-6z"/>', // 盾
+  サーブ職人: '<circle cx="12" cy="12" r="9"/><path d="M12 12c0-4 2-7 5-8.500M12 12c3.500 2 7 2 9 .5M12 12c-3.500 2-5.500 5-5 8.500"/>', // ボール
+  速攻の名手: '<path d="M13.500 2.500L5 13.500h5.500l-1 8L19 10h-6z"/>', // 稲妻
+  後衛の大砲: '<path d="M4 20.500h16M12 16V4M6.500 9.500L12 4l5.500 5.500"/>', // 線の後ろから上へ
+  読みの達人: '<path d="M2 12s3.700-6.500 10-6.500S22 12 22 12s-3.700 6.500-10 6.500S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', // 目
+  粘り強い: '<path d="M12 12c-2-3-4-4.500-6-4.500a4.500 4.500 0 0 0 0 9c2 0 4-1.500 6-4.500s4-4.500 6-4.500a4.500 4.500 0 0 1 0 9c-2 0-4-1.500-6-4.500z"/>', // 切れない輪
+  司令塔: '<path d="M4 19.500h16M4.500 15.500L3 6l5 4 4-6 4 6 5-4-1.500 9.500z"/>' // 冠
+};
+// 説明は data-tip に入れ、マウスを乗せる・押す・キーボードで選ぶと、吹き出しで出す
+const badges = L => `<div class="ko"><h3>個性</h3>${L.length ? `<ul>${L.map(t => `<li><button data-tip="${esc(I.trait[t] || '')}"><i><svg viewBox="0 0 24 24" aria-hidden="true">${TI[t] || ''}</svg></i>${esc(t)}</button></li>`).join('')}</ul>` : '<p class="soft">まだありません</p>'}</div>`;
 async function player(id) {
   const P = await load(`players/${id}.json`), p = ALL.get(id), ev = P.ev.slice(-60).reverse(), row = e => `<li><small class="soft">${turn(nth(e[0]))}</small>${esc(e[2])}</li>`, rows = L => `<ul class="time">${L.map(row).join('')}</ul>`;
   const steps = `<section><h2>これまでの歩み</h2>${ev.length ? rows(ev.slice(0, 5)) + (ev.length > 5 ? `<details><summary>もっと見る（あと${ev.length - 5}件）</summary>${rows(ev.slice(5))}</details>` : '') : '<p>まだ出来事はありません。</p>'}</section>`, back = '<div><button data-go="players">← 選手一覧</button></div>';
   if (!p) return `${back}<section><h2 style="font-size:28px">${esc(P.name)}</h2><p>今はリーグを離れています。</p></section>${steps}`;
   // グラフの幅。スマホは画面いっぱい、中くらいの画面は2つを横に並べ、広い画面は絵・名前と同じ段に置く（style.css の .hero と合わせる）
   const w = innerWidth, W = w < 600 ? w - 32 : (w - 56) / 2, wide = w >= 1100;
-  return `${back}<section class="hero">${poster(p)}<div><h2>${esc(p.name)}${flag(p)}${aid(p)}</h2><p class="soft in">${tm(p.club)}　<span class="nb">${p.h}cm</span><br>${played()}は${p.role ? `${full(p.role)}で先発` : p.sub ? '控え' : 'ベンチ外'}</p>${p.hurt ? `<div class="hd">${hurtBox(p)}${p.hurt.of ? `全治${p.hurt.of}日　` : ''}<b>あと${p.hurt.left}日</b></div>` : ''}
-  ${mvps(p.id).length ? `<p class="mt">${mvps(p.id).map(l => `第${l.s}シリーズ`).join('・')} MVP</p>` : ''}<ul class="trs">${p.tr.map(t => `<li><span class="tag">${esc(t)}</span>${esc(I.trait[t])}</li>`).join('')}</ul></div>${wide ? energy(p, P.log, 300, 112) + wavy(p, 330, 136) : energy(p, P.log, W, 112) + wavy(p, W, 102)}</section>
+  return `${back}<section class="hero">${poster(p)}<div><h2>${esc(p.name)}${flag(p)}${aid(p)}</h2><p class="soft in">${tm(p.club)}　<span class="nb">${p.h}cm</span></p>${badges(p.tr)}${p.hurt ? `<div class="hd">${hurtBox(p)}${p.hurt.of ? `全治${p.hurt.of}日　` : ''}<b>あと${p.hurt.left}日</b></div>` : ''}
+  ${mvps(p.id).length ? `<p class="mt">${mvps(p.id).map(l => `第${l.s}シリーズ`).join('・')} MVP</p>` : ''}</div>${wide ? energy(p, P.log, 300, 112) + wavy(p, 330, 136) : energy(p, P.log, W, 112) + wavy(p, W, 102)}</section>
   <div class="cols eq"><div>${abilities(p)}</div><div>${p.c ? `<section><h2>通算の成績</h2><dl class="facts">${ST.map(([, n], i) => `<div><dt>${n}</dt><dd class="num">${p.c[i]}</dd></div>`).join('')}</dl></section>` : ''}${steps}</div></div>`;
 }
 
