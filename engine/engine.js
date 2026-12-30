@@ -104,6 +104,12 @@ const VB = (() => {
   const FE = { atk: 70, set: 50, rate: .15, err: .03, kill: .42, up: .002, easy: .25 }, feints = p => Math.round(p.atk) >= FE.atk && Math.round(p.set) >= FE.set;
   // キルブロック: ブロックとジャンプが高い選手が、ブロックに跳ぶときに、rate の割合で手を前に出して止めにいく。止める割合に stop を足すが、抜かれて決まる割合にも out を足す
   const KB = { blk: 70, jmp: 60, rate: .2, stop: .15, out: .05 }, kills = p => Math.round(p.blk) >= KB.blk && Math.round(p.jmp) >= KB.jmp;
+  // ブロード攻撃: スパイクとジャンプが高いミドルブロッカーが、セッターが前の列で返球がきれいなとき、速攻のトスの rate の割合で、右へ走って打つ。相手の読みでは速攻と同じに数える。free の割合でブロックが来ない。走りながら打つので、ミスに err を足す
+  const BR = { atk: 65, jmp: 65, rate: .5, free: .5, err: .015 }, broads = p => Math.round(p.atk) >= BR.atk && Math.round(p.jmp) >= BR.jmp;
+  // ソフトブロック: ブロックとレシーブが高い選手が、ブロックに跳ぶときに、rate の割合で手に当てて勢いを弱める。止める割合は keep 倍に減り、減った分と、残りの球の touch の割合が、手に当たって味方の後ろへ上がる。拾うときの返球に easy を足す
+  const SB = { blk: 65, rec: 60, rate: .2, keep: .4, touch: .1, easy: .2 }, softs = p => Math.round(p.blk) >= SB.blk && Math.round(p.rec) >= SB.rec;
+  // リバウンド: スパイクとレシーブが高い選手が、ブロックが2人来たときに、rate の割合でわざと軽く当て、はね返りを味方が拾って攻め直す。miss は、平均的な味方が拾いそこねて失点する割合。拾えたときの返球に easy を足す
+  const RB = { atk: 70, rec: 60, rate: .1, miss: .04, easy: .9 }, rebounds = p => Math.round(p.atk) >= RB.atk && Math.round(p.rec) >= RB.rec;
   const add = (p, k, v = 1) => p.st[k] = (p.st[k] || 0) + v;
   const tire = (p, v) => p.f = Math.min(1, p.f + v);
 
@@ -149,15 +155,15 @@ const VB = (() => {
       if (q < .5) { hero = [sv, 'ace']; add(sv, 'ace'); add(sv, 'pt'); if (R() < .5) { srvStep.to = W(B, land[0], land[1], 0); srvStep.F[B][r] = [land[0], clamp(land[1] + 1.2, 0, 9)]; }
         else push({ side: B, by: r, act: 'dig', to: W(B, -1.5, land[1] < 4.5 ? -1.2 : 10.2, 0), h: 1.5, d: .7, F: {}, say: `${rp.name}、はじいた！` });
         return end(A, `${sv.name}のサービスエース！`, 'ace', 'サービスエース'); }
-      let side = B, dig = r, at = land, first = true, sup = false;
+      let side = B, dig = r, at = land, first = true, sup = false, own = false; // own: リバウンドのはね返りを、味方が拾うところ
       for (let k = 0; k < 14; k++) {
         const t = M.t[side], o = 1 - side, g = q < 1.15 ? 1 : q < 2.05 ? 2 : 3, qf = find(M, side);
-        const dp = P(side, dig); if (first && g === 3) add(dp, 'ra'); if (!first) add(dp, 'dg');
+        const dp = P(side, dig); if (first && g === 3) add(dp, 'ra'); if (!first && !own) add(dp, 'dg');
         const s = dig === 0 ? qf.l : 0, setter = P(side, s), two = s === 0 && g > 1 && front(t, 0) && setter.tw && R() < TW.rate, oq = find(M, o), backs = [oq.l, oq.b, front(M.t[o], 0) ? 3 : 0], FT = form(M, o, 'defend');
         const sp = two ? [8.2, 5.3 + N() * .4] : g === 3 ? [8.2, 5.7] : g === 2 ? [6.9, 5 + N() * .7] : [5 + N() * .5, clamp(4.5 + N() * 1.6, 1.5, 7.5)];
         const tb = two && R() < .5 ? [oq.m] : []; tb.forEach(b => FT[b] = [8.65, 9 - sp[1]]); // ツーアタックに気づいて跳ぶブロック
         push({ side, by: dig, act: 'dig', to: W(side, sp[0], sp[1], 2.1), h: g === 1 ? 2.2 : 1.9, d: 1.05, F: { [side]: form(M, side, 'attack', { [s]: sp, [dig]: at }), [o]: FT }, ...(tb.length ? { block: { side: o, s: tb } } : {}), ...(sup ? { sup } : {}),
-          say: sup ? `${dp.name}のスーパーレシーブ！` : `${dp.name}が${first ? 'レシーブ' : '拾った'}。${['', '乱れた…', 'まずまずの返球', 'きれいに返った！'][g]}`, term: sup ? 'super' : ['', 'cpass', 'bpass', 'apass'][g] }); sup = false;
+          say: sup ? `${dp.name}のスーパーレシーブ！` : `${dp.name}が${first ? 'レシーブ' : own ? 'フォロー' : '拾った'}。${['', '乱れた…', 'まずまずの返球', 'きれいに返った！'][g]}`, term: sup ? 'super' : ['', 'cpass', 'bpass', 'apass'][g] }); sup = own = false;
         if (two) {
           const dv = backs.reduce((a, b) => a + eff(M, o, P(o, b), 'rec'), 0) / 3, bv = tb.length ? eff(M, o, P(o, oq.m), 'blk') : 0, tip = (to, d, h = .3) => push({ side, by: s, act: 'two', to, h, d, F: {}, say: `${setter.name}のツーアタック！`, term: 'two' });
           const pErr = .05, pBlk = tb.length ? clamp(.1 + (bv - 68) / 300, .03, .2) : 0, pKill = clamp(TW.kill + (eff(M, side, setter, 'set') - TW.set) * TW.up[0] + (setter.atk - M.ok.atk - TW.atk) * TW.up[1] - (dv - 73) / 130, .2, .8), u = R();
@@ -174,25 +180,26 @@ const VB = (() => {
         if (g > 1 && s === 0) opt.push(['Q', qf.m, w.Q * (g === 3 ? 1 : .25)]);
         if (!sF) opt.push(['R', 3, w.R]); if (g > 1) opt.push(sF ? ['B', 3, w.B + w.R * .45] : ['B', qf.b, w.B * .7]);
         const c = opt.filter(x => x[1] !== dig || x[0] !== 'Q'); let z = R() * c.reduce((a, x) => a + x[2], 0), pick = c[0]; for (const x of c) if ((z -= x[2]) <= 0) { pick = x; break; }
-        const [lane, hs] = pick, hp = P(side, hs), hit = { L: [8.1, .9], Q: [8.3, 4.6], R: [8.1, 8.2], B: [6.3, hs === 3 ? 7.2 : 4.5] }[lane];
+        const [lane, hs] = pick, hp = P(side, hs), broad = lane === 'Q' && g === 3 && sF && !!hp.br && R() < BR.rate, hit = broad ? [8.1, 8] : { L: [8.1, .9], Q: [8.3, 4.6], R: [8.1, 8.2], B: [6.3, hs === 3 ? 7.2 : 4.5] }[lane];
         const y = 9 - hit[1], rs = front(M.t[o], 0) ? 0 : 3, guard = T[o].guard;
         // ブロック枚数
         const side2 = lane === 'L' ? rs : lane === 'R' ? oq.f : null, laneG = guard === lane || (guard === 'R' && lane === 'B');
-        let bl = lane === 'Q' ? (guard && guard !== 'Q' && R() < .55 ? [] : [oq.m]) : lane === 'B' ? (laneG || R() < .55 ? [oq.m] : []) : (guard === 'Q' && R() < .3) || (g === 3 && !laneG && R() < .4) ? [side2] : [side2, oq.m];
+        let bl = broad ? (laneG ? [oq.f, oq.m] : R() < BR.free ? [] : [oq.f]) : lane === 'Q' ? (guard && guard !== 'Q' && R() < .55 ? [] : [oq.m]) : lane === 'B' ? (laneG || R() < .55 ? [oq.m] : []) : (guard === 'Q' && R() < .3) || (g === 3 && !laneG && R() < .4) ? [side2] : [side2, oq.m];
         const FO = form(M, o, 'defend'); bl.forEach((b, i) => FO[b] = [8.65, clamp(y + (lane === 'L' ? -1 : 1) * i * .85 + (lane === 'B' ? 0 : 0), .5, 8.5)]);
         const ks = bl.filter(b => P(o, b).kb && R() < KB.rate)[0], killer = ks !== undefined; // キルブロックにいく選手
-        push({ side, by: s, act: 'set', to: W(side, hit[0], hit[1], 2.95), h: lane === 'Q' ? .35 : g === 1 ? 2.1 : lane === 'B' ? 1.3 : 1.5, d: lane === 'Q' ? .5 : g === 1 ? 1.25 : 1, F: { [side]: form(M, side, 'attack', { [s]: sp, [hs]: hit }), [o]: FO }, block: { side: o, s: bl, ...(killer ? { kb: ks } : {}) }, lane, g, mb: qf.m,
-          say: `${setter.name}のトスは${LANE[lane]}${lane === 'Q' ? '！' : 'へ'}`, term: { L: 'left', Q: 'quick', R: 'right', B: 'back' }[lane] });
+        const ss = killer ? undefined : bl.filter(b => P(o, b).sb && R() < SB.rate)[0], soft = ss !== undefined; // ソフトブロックにいく選手。1回のブロックで使う技は1つ
+        push({ side, by: s, act: 'set', to: W(side, hit[0], hit[1], 2.95), h: broad ? .8 : lane === 'Q' ? .35 : g === 1 ? 2.1 : lane === 'B' ? 1.3 : 1.5, d: broad ? .8 : lane === 'Q' ? .5 : g === 1 ? 1.25 : 1, F: { [side]: form(M, side, 'attack', { [s]: sp, [hs]: hit }), [o]: FO }, block: { side: o, s: bl, ...(killer ? { kb: ks } : {}), ...(soft ? { sb: ss } : {}) }, lane, g, mb: qf.m,
+          say: broad ? `${setter.name}のトスは、右へ走る${hp.name}へ` : `${setter.name}のトスは${LANE[lane]}${lane === 'Q' ? '！' : 'へ'}`, term: broad ? 'broad' : { L: 'left', Q: 'quick', R: 'right', B: 'back' }[lane] });
         // 打つ
         const pow = SPIKE + eff(M, side, hp, 'atk') + LIFT + (eff(M, side, setter, 'set') - SETTER) * TOSS + (has(setter, 'brain') ? [0, -8, -.5, 4.3] : [0, -11, -2, 4])[g] + { L: 0, Q: 5, R: 0, B: -3 }[lane] + (lane === 'Q' && has(hp, 'quick') ? 7 : lane === 'B' && has(hp, 'back') ? 9 : 0);
         const bv = bl.length ? bl.reduce((a, b) => a + eff(M, o, P(o, b), 'blk') + (laneG && has(P(o, b), 'read') ? 9 : 0), 0) / bl.length + (bl.length - 1) * 7 : 40;
         const dv = backs.reduce((a, b) => a + eff(M, o, P(o, b), 'rec'), 0) / 3;
-        const pBlk = bl.length ? clamp(.075 + (bv - pow) / 260 + (laneG ? .04 : 0), .015, .3) : 0, pErr = clamp(.075 + (g === 1 ? .035 : 0) + hp.f * .04 - (hp.atk - M.ok.atk - 65) / 600, .03, .2);
+        const pBlk = bl.length ? clamp(.075 + (bv - pow) / 260 + (laneG ? .04 : 0), .015, .3) : 0, pErr = clamp(.075 + (g === 1 ? .035 : 0) + hp.f * .04 - (hp.atk - M.ok.atk - 65) / 600, .03, .2) + (broad ? BR.err : 0);
         // 守りの高さ: ブロックとレシーブの平均。攻撃だけに寄せたチームが強くなりすぎないように、ふつうの高さ(73)との差は1.3倍効かせる
         const mean = (bv + dv) / 2, wall = bl.length ? 73 + (mean - 73) * 1.3 : mean;
         const pKill = clamp(.37 + (pow - wall) / 130 - (laneG ? .06 : 0) + (guard && !laneG ? .035 : 0) + (bl.length ? 0 : .06), .12, .68);
         add(hp, 'at'); t.lane[lane][0]++; t.hist.push(lane); if (t.hist.length > 20) t.hist.shift(); tire(hp, has(hp, 'iron') ? .01 : .02); bl.forEach(b => tire(P(o, b), .003));
-        const spike = (to, d, x = {}) => push({ side, by: hs, act: 'spike', to, h: 0, d, F: x, say: `${hp.name}、打つ！` });
+        const spike = (to, d, x = {}) => push({ side, by: hs, act: 'spike', to, h: 0, d, F: x, say: broad ? `${hp.name}のブロード！` : `${hp.name}、打つ！`, ...(broad ? { bd: 1 } : {}) });
         if (bl.length > 1 && hp.fe && R() < FE.rate) {
           const v = R(), tip = (to, d, x = {}) => push({ side, by: hs, act: 'tip', to, h: .3, d, F: x, say: `${hp.name}、フェイント！`, term: 'tip' });
           if (v < FE.err) { t.err++; add(hp, 'ae'); tip(W(side, 8.9, hit[1], 1.6), .4); return end(o, `${hp.name}のフェイントはミス`, 'attErr', 'フェイントミス'); }
@@ -201,19 +208,32 @@ const VB = (() => {
           const ds = backs[R() * 3 | 0], gp = P(o, ds), dl = [clamp(FO[ds][0] + 1.6 + N() * .5, .5, 6.5), clamp(FO[ds][1] + N() * .6, .5, 8.5)]; tip(W(o, dl[0], dl[1], .6), .7, { [o]: { ...FO, [ds]: dl } });
           tire(gp, .005); if (has(gp, 'dig')) saver[o] = gp; q = dug(o, gp, bl) + FE.easy; dig = ds; at = dl; side = o; first = false; continue;
         }
-        const u = R(), stop = pBlk + (killer ? KB.stop : 0);
+        if (bl.length > 1 && hp.rb && R() < RB.rate) {
+          const own3 = [qf.l, qf.b, sF ? 3 : 0], cv = own3.reduce((a, b) => a + eff(M, side, P(side, b), 'rec'), 0) / 3, miss = R() < clamp(RB.miss - (cv - 73) / 500, .01, .15), b = bl[R() * bl.length | 0], bp = P(o, b), fall = [5.6 + N() * .5, clamp(hit[1] + N() * .7, .5, 8.5)];
+          push({ side, by: hs, act: 'spike', to: W(side, 8.9, hit[1], 2.8), h: 0, d: .2, F: {}, say: `${hp.name}、リバウンドを狙う！`, term: 'rebound', rb: 1 });
+          push({ side: o, by: b, act: 'block', to: W(side, fall[0], fall[1], miss ? 0 : .6), h: miss ? .1 : .7, d: miss ? .5 : .85, F: {}, say: miss ? 'はね返った球が落ちる…' : 'ブロックに当てて、戻した！' });
+          if (miss) { hero = [bp, '']; add(bp, 'bk'); add(bp, 'pt'); return end(o, `${hp.name}のリバウンドを拾えず、${bp.name}のブロックポイント`, 'block', 'ブロック'); }
+          const A1 = form(M, side, 'attack'), far = b => Math.hypot(A1[b][0] - fall[0], A1[b][1] - fall[1]); dig = own3.filter(b => b !== 0).sort((a, b) => far(a) - far(b))[0];
+          const gp = P(side, dig); tire(gp, .005); q = dug(side, gp, []) + RB.easy; at = fall; first = false; own = true; continue;
+        }
+        const u = R(), stop = pBlk * (soft ? SB.keep : 1) + (killer ? KB.stop : 0);
         if (u < pErr) { t.err++; add(hp, 'ae'); spike(R() < .35 ? W(side, 8.9, hit[1], 1.6) : W(o, -1.3, R() * 9, 0), .5); return end(o, `${hp.name}のスパイクはミス`, 'attErr', 'スパイクミス'); }
         if (u < pErr + stop) { // 2人で跳んだときは、中央のミドルを主に、ブロック力に応じて止めた選手を決める
           const bw = bl.map(b => eff(M, o, P(o, b), 'blk') ** 2 * (b === oq.m ? 1.8 : 1)); let bz = R() * bw.reduce((a, x) => a + x, 0), bi = 0; while (bi < bl.length - 1 && (bz -= bw[bi]) > 0) bi++;
           const b = u < pErr + pBlk ? bl[bi] : ks, bp = P(o, b), kill = b === ks; hero = [bp, laneG ? 'read' : '']; add(bp, 'bk'); add(bp, 'pt'); spike(W(side, 8.9, hit[1], 2.8), .14);
           push({ side: o, by: b, act: 'block', to: W(side, 6.6, clamp(hit[1] + N(), .5, 8.5), 0), h: 0, d: .35, F: {}, say: kill ? `${bp.name}のキルブロック！` : `${bp.name}がブロック！`, ...(kill ? { term: 'kblock' } : {}) });
           return end(o, kill ? `${bp.name}のキルブロックが決まった！` : `${bp.name}のブロックポイント！`, 'block', kill ? 'キルブロック' : 'ブロック'); }
+        if (soft && (u < pErr + pBlk || R() < SB.touch)) { // 手に当たって、味方の後ろへ上がる
+          const ds = backs[R() * 3 | 0], gp = P(o, ds), dl = [clamp(3 + N() * .7, 1, 5), clamp(FO[ds][1] + N() * .8, .5, 8.5)]; spike(W(side, 8.9, hit[1], 2.8), .14);
+          push({ side: o, by: ss, act: 'block', to: W(o, dl[0], dl[1], .6), h: 1.1, d: .95, F: { [o]: { ...FO, [ds]: dl } }, say: `${P(o, ss).name}のソフトブロック！`, term: 'soft' });
+          tire(gp, .005); if (has(gp, 'dig')) saver[o] = gp; q = dug(o, gp, bl) + SB.easy; dig = ds; at = dl; side = o; first = false; continue;
+        }
         if (u < pErr + stop + pKill + (killer ? KB.out : 0)) {
           const out = bl.length && lane !== 'B' && R() < .22, fall = [1 + R() * 4.5, 1 + R() * 7], away = b => Math.hypot(FO[b][0] - fall[0], FO[b][1] - fall[1]), sv2 = out ? 0 : backs.slice().sort((a, b) => away(a) - away(b))[0];
           if (!out && P(o, sv2).sr && away(sv2) < SR.far && R() < SR.rate) { spike(W(o, fall[0], fall[1], .3), .55, { [o]: { ...FO, [sv2]: fall } }); tire(P(o, sv2), .005); sup = true; q = .8; dig = sv2; at = fall; side = o; first = false; continue; }
           hero = [hp, { Q: 'quick', B: 'back' }[lane] || '']; add(hp, 'kl'); add(hp, 'pt'); add(setter, 'as'); t.lane[lane][1]++;
           if (out) { spike(W(side, 8.9, hit[1], 2.8), .14); push({ side: o, by: bl[0], act: 'block', to: W(o, 6, y < 4.5 ? -1.6 : 10.6, 0), h: .5, d: .6, F: {}, say: 'ブロックに当たって外へ！' }); return end(side, `${hp.name}、ブロックアウトを奪う`, 'blockout', 'ブロックアウト'); }
-          spike(W(o, fall[0], fall[1], 0), .42); return end(side, `${hp.name}の${LANE[lane]}${lane === "Q" ? "" : "攻撃"}が決まった！`, bl.length ? 'kill' : 'noblock', 'スパイク決定'); }
+          spike(W(o, fall[0], fall[1], 0), .42); return end(side, `${hp.name}の${broad ? 'ブロード' : LANE[lane]}${lane === 'Q' ? '' : '攻撃'}が決まった！`, bl.length ? 'kill' : 'noblock', 'スパイク決定'); }
         const di = R() < .42 ? 0 : R() < .55 ? 1 : 2, ds = backs[di], hb = FO[ds], dl = [clamp(hb[0] + N() * .7, .5, 5.5), clamp(hb[1] + N() * .8, .5, 8.5)];
         spike(W(o, dl[0], dl[1], .6), .48, { [o]: { ...FO, [ds]: dl } });
         tire(P(o, ds), .005); const gp = P(o, ds); if (has(gp, 'dig')) saver[o] = gp;
@@ -236,6 +256,6 @@ const VB = (() => {
     return res;
   }
   function timeout(M, side) { const t = M.t[side]; if (!t.to) return false; t.to--; M.run = 0; t.p.forEach(p => p.f = Math.max(0, p.f - .1)); M.t[1 - side].p.forEach(p => p.f = Math.max(0, p.f - .05)); return true; }
-  return { JS, jumper, TW, twoer, SR, saves, FL, floats, FE, feints, KB, kills, tall, winner, nextSet, TRAIT, BORN, has, fits, CLUBS, ROLES, LANE, mk, match, rally, timeout, who, front, posOf, form, W, guardOf, find };
+  return { JS, jumper, TW, twoer, SR, saves, FL, floats, FE, feints, KB, kills, BR, broads, SB, softs, RB, rebounds, tall, winner, nextSet, TRAIT, BORN, has, fits, CLUBS, ROLES, LANE, mk, match, rally, timeout, who, front, posOf, form, W, guardOf, find };
 })();
 if (typeof module !== 'undefined') module.exports = VB;

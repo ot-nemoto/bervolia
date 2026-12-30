@@ -5,6 +5,8 @@ const fs = require('fs'), path = require('path'), { C, VB } = require('./game.js
 const ROOT = process.env.SHIOMI_DIR || path.join(__dirname, '..'), STATE = path.join(ROOT, 'data/state.json'), OUT = path.join(ROOT, 'site/data'), RPD = path.join(OUT, 'replays'), KEEP = 7, LOG = 30, EV = 60, MAX = 14, DAY = 864e5;
 const jst = () => new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10), plus = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * DAY).toISOString().slice(0, 10);
 // KEEP: 日報と観戦の記録を残す日数。画面で開けるのは最新の日だけだが、更新の前から開いたままのページが前の日を読むので、少し残す / LOG: 選手の1日の記録を残す日数 / EV: 選手の出来事を残す件数(site/app.js の「これまでの歩み」と同じ)
+// 1日の乱数の種に足す言葉: 環境と、動かした時刻(秒まで)。開発と本番で違う結果になり、動かすまで先の結果が分からない。テスト用の合言葉があるときは足さず、毎回同じ結果にする
+const salt = (env = process.env, now = Date.now()) => env.SHIOMI_SEED ? '' : `${env.GAME || '手元'}:${new Date(now + 9 * 36e5).toISOString().slice(0, 19)}`;
 const read = (f, z) => fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : z;
 const write = (f, o) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f + '.tmp', JSON.stringify(o)); fs.renameSync(f + '.tmp', f); };
 const r1 = v => Math.round(v * 10) / 10;
@@ -38,17 +40,17 @@ function names(W) {
   const until = [W.named, W.mix.d].sort().pop(), fix = NM.swap(W.mix.m); if (until) NM.replays(RPD, until, s => fix(NM.rename(s))); W = CT.migrate(W, OUT); CT.replays(W, RPD); return W;
 }
 function main(until = jst()) {
-  let W = read(STATE, null); if (until === 'next' || until === 'stay') until = !W || !W.last ? jst() : until === 'next' ? plus(W.last, 1) : W.last;
+  let W = read(STATE, null); if (until === 'next' || until === 'stay') until = !W || !W.last ? jst() : until === 'next' ? plus(W.last, 1) : W.last; const add = salt();
   if (!/^\d{4}-\d\d-\d\d$/.test(until)) throw Error('日付は YYYY-MM-DD で指定してください');
   if (W) { ONE.migrate(W); W = names(W); } let d = W && W.last ? plus(W.last, 1) : until, n = 0; if (!W) W = { ...create(process.env.SHIOMI_SEED || 'shiomi'), named: '' };
   // 前の版のデータを直す(W.lh・p.lh は、なくした利き手の印)。今日の分が終わっていて、次の日に進まないときも要る
   seed(`${W.seed}:特性`); migrate(W); SR.migrate(W); SM.migrate(W); JP.migrate(W); L8.ensure(W); if (W.lh) { delete W.lh; for (const p of W.G.teams.flatMap(T => T.p)) delete p.lh; } if (W.last) CD.start(W, W.last); for (const T of W.G.teams) if (!T.p.some(p => p.sub)) C.bench(T.p.slice(7)); standings(W); if (W.last) baseline(W); if (d > until) console.log(`${W.last} まで進んでいます。今日の分は終わっています。`);
-  for (; d <= until && n < MAX; d = plus(d, 1), n++) { const day = run(W, d); publish(W, day); console.log(`${d} ${day.no}日目 ${day.lg.head}`); }
+  for (; d <= until && n < MAX; d = plus(d, 1), n++) { const day = run(W, d, add); publish(W, day); console.log(`${d} ${day.no}日目 ${day.lg.head}`); }
   write(path.join(OUT, 'index.json'), summary(W)); write(path.join(OUT, 'league.json'), L8.summary(W)); write(STATE, W); trim(); return n;
 }
 // 今の160人のまま、1日目の前に戻す。前のデータは手元から消える(R2 には控えが残る)。使い方は src/restart.js
 function restart() {
   const W = { ...create('shiomi', CT.begin()), named: '' }; JP.migrate(W); fs.rmSync(OUT, { recursive: true, force: true }); write(STATE, W);
 }
-module.exports = { main, plus, restart };
+module.exports = { main, plus, restart, salt };
 if (require.main === module) main(process.argv[2]);

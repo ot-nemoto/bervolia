@@ -15,6 +15,7 @@ const TERM = {
   left: ['レフト攻撃', 'コート左前からの攻撃。返球が乱れても上げやすく、エースが打つことの多い主力の攻撃です。'],
   quick: ['速攻（クイック）', '中央で、低く速いトスを打つ攻撃。ブロックが間に合いにくい反面、よい返球がないと使えません。'],
   right: ['ライト攻撃', 'コート右前からの攻撃。レフトと使い分けると、相手ブロックを左右に振れます。'],
+  broad: ['ブロード攻撃', '中央から右へ走り、片足で踏み切って打つ攻撃。動きながら打つので、ブロックが追いつきにくくなります。スパイクとジャンプの能力が高いミドルブロッカーだけが、返球がきれいで、セッターが前の列にいるときに使います。'],
   back: ['バックアタック', '後衛の選手が、ネットから3mのラインより後ろで踏み切って打つ攻撃。前衛の人数が少ないときの助けになります。'],
   two: ['ツーアタック', 'セッターがトスを上げると見せて、自分で相手のコートへ落とす技。相手の意表をつけます。トスとスパイクの能力が高い選手だけが使います。'],
   super: ['スーパーレシーブ', '決まったと思った球に飛び込んで拾う技。球は大きく乱れますが、ラリーが続きます。レシーブとジャンプの能力が高い選手だけが使います。'],
@@ -24,12 +25,14 @@ const TERM = {
   attErr: ['スパイクミス', '外に出たり、ネットにかかったりすると相手の1点。疲れや乱れたトスでも増えます。'],
   block: ['ブロックポイント', 'ネット際で跳んで打球を直接はね返し、得点になりました。攻撃を読まれると止められやすくなります。'],
   kblock: ['キルブロック', '手をネットの向こうへ押し出して、真下に落とすブロック。止める力は強いですが、抜かれると決められやすくなります。ブロックとジャンプの能力が高い選手だけが使います。'],
+  soft: ['ソフトブロック', '止めにいかず、手に当てて打球の勢いを弱めるブロック。ふわりと上がった球を、後ろの味方が拾います。ブロックとレシーブの能力が高い選手だけが使います。'],
+  rebound: ['リバウンド', 'ブロックにわざと軽く当て、はね返った球を味方が拾って、攻撃をやり直す技。拾いそこねると相手の得点です。スパイクとレシーブの能力が高い選手だけが使います。'],
   blockout: ['ブロックアウト', 'ブロックの手に当たって外へ出たボールは、打った側の得点。わざと狙う高等技術です。']
 };
 const store = { get: (k, z) => { try { return JSON.parse(localStorage.getItem('shiomi-daily-' + k)) ?? z; } catch (e) { return z; } }, set: (k, v) => { try { localStorage.setItem('shiomi-daily-' + k, JSON.stringify(v)); } catch (e) { } } }, ID = location.hash.slice(1);
 let D, M, at = 0, anim = null, call = null, on = false, sp = 1, hi = false, HL = new Set(), last = 0, term = 'serve';
 // 記録の1ラリーを、動きの計算(MOTION.plan)が読める形に戻す
-const rally = i => { const r = D.r[i], F = f => Object.fromEntries(f.flatMap((x, d) => x ? [[d, Object.fromEntries(x.flatMap((p, s) => p ? [[s, p]] : []))]] : [])), P = o => ({ x: o[0], y: o[1], z: o[2] }); return { win: r.w, say: r.y, term: r.m, call: r.c, crew: r.k, x: r.x, steps: r.t.map(s => ({ side: s.d, by: s.b, act: s.a, to: P(s.o), h: s.h, d: s.u, say: s.y, term: s.m, F: F(s.F), from: s.f && P(s.f), F0: s.F0 && F(s.F0), mode: s.mo, sup: s.sp, block: s.bl && { side: 1 - s.d, s: s.bl, kb: s.kb }, lane: s.l, g: s.g, mb: s.q })) }; };
+const rally = i => { const r = D.r[i], F = f => Object.fromEntries(f.flatMap((x, d) => x ? [[d, Object.fromEntries(x.flatMap((p, s) => p ? [[s, p]] : []))]] : [])), P = o => ({ x: o[0], y: o[1], z: o[2] }); return { win: r.w, say: r.y, term: r.m, call: r.c, crew: r.k, x: r.x, steps: r.t.map(s => ({ side: s.d, by: s.b, act: s.a, to: P(s.o), h: s.h, d: s.u, say: s.y, term: s.m, F: F(s.F), from: s.f && P(s.f), F0: s.F0 && F(s.F0), mode: s.mo, sup: s.sp, bd: s.bd, rb: s.rb, block: s.bl && { side: 1 - s.d, s: s.bl, kb: s.kb, sb: s.sb }, lane: s.l, g: s.g, mb: s.q })) }; };
 
 /* ---------- 描画(監督記と同じ) ---------- */
 const cv = $('cv'), c = cv.getContext('2d'); let W = 0, H = 0, k = 1, dk = .5, ox = 0, oy = 0, bg = null, dpr = 1;
@@ -196,7 +199,7 @@ open().then(x => {
   D = x; M = { t: x.t.map(t => ({ ...t, p: t.p.map(q => ({ n: q[0], name: q[1], role: q[2], h: q[3], atk: q[4], id: q[5], f: 0, mo: 0 })) })) };
   // 見どころ: セットの最後の3点、長いラリー、同点からの勝ち越しが続く終盤
   const val = D.r.map((r, i) => { const p = prev(i), m = Math.max(...r.s), T = r.n === D.bo ? Math.min(15, D.target) : D.target; return (i > lastOf(r.n) - 3 ? 20 : 0) + r.t.length * .8 + (r.m === 'block' ? 3 : 0) + (r.m === 'ace' ? 2 : 0) + (Math.abs(p[0] - p[1]) <= 1 && m > T - 5 ? 5 : 0); });
-  HL = new Set(val.map((v, i) => [v, i]).sort((a, b) => b[0] - a[0]).slice(0, 20).map(q => q[1])); document.title = `${x.t[0].short}対${x.t[1].short}の観戦 | Bervolia`; $('when').textContent = `${+x.d.slice(5, 7)}月${+x.d.slice(8)}日　${x.rkn} 第${x.w}節`; $('bar').hidden = false; $('body').hidden = false; tide = TIDE(D.r, M.t); key(); flow(); jump(0, false); size();
+  HL = new Set(val.map((v, i) => [v, i]).sort((a, b) => b[0] - a[0]).slice(0, 20).map(q => q[1])); document.title = `${x.t[0].short}対${x.t[1].short}の観戦 | Bervolia`; $('when').textContent = `${x.rkn} 第${x.w}節`; $('bar').hidden = false; $('body').hidden = false; tide = TIDE(D.r, M.t); key(); flow(); jump(0, false); size();
   const ro = new ResizeObserver(() => { if (cv.clientWidth !== W) size(); }); ro.observe(cv); if (document.fonts) document.fonts.ready.then(size); requestAnimationFrame(loop);
 }).catch(e => { $('say').textContent = e.message === 'old' ? 'お使いのブラウザでは観戦できません。新しい版に更新してください。' : 'この試合の記録は見つかりませんでした。左上のリンクからリーグに戻れます。'; });
 fetch('version.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : { v: 'dev' }).catch(() => ({ v: 'dev' })).then(x => { const v = $('ver'); if (v) v.textContent = x.v; });
