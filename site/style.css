@@ -112,3 +112,6 @@ summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:
 .rk{display:flex;align-items:baseline}.nx>li>div:last-child .rk{flex-direction:row-reverse}.rk b{font-size:13px;font-weight:900}.rk b .num{font-size:30px;line-height:1;margin-right:1px}.rk small{font-size:12px;color:var(--soft);font-feature-settings:"halt"}.rk small .num{font-size:15px;color:var(--ink)}.r1{color:light-dark(#a87400,#ffd43b)}.r2{color:light-dark(#1a6fc4,#6db8ff)}.r3{color:light-dark(#a4532a,#f0a578)}
 @media(min-width:600px){.nx>li{gap:14px}.nx .name{font-size:18px}.rk b{font-size:15px}.rk b .num{font-size:34px}.rk small{font-size:14px}.rk small .num{font-size:18px}}
 @media(max-width:359px){.nx>li>div,.nx>li{gap:4px}.nx>li>div .rk,.nx>li>div:last-child .rk{flex-direction:column;align-items:center}}
+/* 手引きの目次と、まとまりの始まりの帯 */
+.tg{display:grid;gap:18px}.tg h3 b,.gp b{display:inline-grid;place-items:center;width:1.6em;height:1.6em;margin-right:8px;border-radius:6px;background:var(--teal);color:#fff;font-size:.8em}.gh .tg p{margin:2px 0 8px;font-size:14px}
+.gp{padding:12px 14px;border-radius:10px;background:var(--teal);color:#fff;font-weight:900;font-size:22px}.gp b{background:#fff;color:var(--teal)}@media(min-width:760px){.tg{grid-template-columns:1fr 1fr;gap:22px 40px}}
