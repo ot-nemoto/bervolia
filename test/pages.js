@@ -17,6 +17,9 @@ const el = () => ({ innerHTML: '', textContent: '', dataset: {}, style: { setPro
       const L = JSON.parse(read(path.join(dir, 'site/data/league.json'))), ps = L.teams.flatMap(t => t.players);
       const open = async h => { location.hash = '#' + h; await X.show(); const m = $('#main').innerHTML; A.ok(m && !/見つかりませんでした|読み込めませんでした/.test(m), `${h || 'リーグ'} のページが作れない（幅${innerWidth}）`); A.ok(!/undefined|NaN|\[object/.test(m), `${h || 'リーグ'} のページに値の抜けがある（幅${innerWidth}）`); A.ok(!/\d月\d|>\d+\/\d+<|\d+\/\d+[は　]/.test(m), `${h || 'リーグ'} のページに日付がある（幅${innerWidth}）`); return m; };
       A.match(await open(''), /class="wake"/); for (const h of ['players', 'teams', 'guide', ...L.teams.flatMap((_, i) => ['t/' + i, 's/' + i])]) await open(h);
+      // 手引き: 目次のボタンと本文の項目が、同じ順にそろう。まとまりの帯は、目次のまとまりの始まりにある
+      { const m = await open('guide'), nav = m.match(/<nav class="tg"[\s\S]*?<\/nav>/)[0], num = [...nav.split('<h3>').slice(1)].flatMap(x => ['帯' + x.match(/<\/b>([^<]+)/)[1], ...[...x.matchAll(/data-jump="(\w+)"/g)].map(q => q[1])]);
+        A.equal(num.length, 18); A.deepEqual([...m.matchAll(/<section id="(g\d+)"|<p class="gp"><b>\d<\/b>([^<]+)/g)].map(q => q[1] || '帯' + q[2]), num); }
       // ブラウザのタイトル: 「ページ名 | Bervolia」
       for (const [h, n] of [['', 'リーグ'], ['teams', 'チーム'], ['players', '選手'], ['team', '選手'], ['guide', '手引き'], ...L.teams.flatMap(t => [['t/' + t.id, t.name], ['s/' + t.id, `${t.name}の試合`]]), ...ps.slice(0, 3).map(p => ['p/' + p.id, p.name])]) { await open(h); A.equal(X.document.title, `${n} | Bervolia`); }
       A.ok(!/>対</.test(await open('')), '明日の対戦に「対」を出さない');
