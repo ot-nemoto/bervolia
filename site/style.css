@@ -107,3 +107,8 @@ summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:
 .mt{display:inline-block;background:var(--ye);color:#0b3b4a;font-weight:900;font-size:14px;border-radius:6px;padding:2px 10px}.hero .mt{margin:6px 0 4px}.mvr{margin-top:8px}.mvr small{color:var(--soft)}
 @media(min-width:600px){.mvp{grid-template-columns:168px 1fr;gap:24px;padding:20px}.mvp h2{font-size:30px}}
 .fr{display:grid;justify-items:center;gap:5px}.ps{width:34px;padding:3px 0;border-radius:4px;background:var(--ink);color:var(--bg);font:700 15px/1 "Barlow Condensed","Arial Narrow",sans-serif;letter-spacing:.04em;text-align:center}
+/* 明日の対戦: 順位は1〜3位だけ色を変える。右のチームは勝敗を先に置き、左右対称にする */
+.nx>li{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:6px}.nx>li>div{display:flex;align-items:center;justify-content:space-between;gap:6px;white-space:nowrap}.nx>li>div:last-child>:last-child{margin-left:auto}.nx .name{font-size:17px;font-weight:900}.vs{color:var(--soft);font-size:13px;font-weight:700}
+.rk{display:flex;align-items:baseline}.nx>li>div:last-child .rk{flex-direction:row-reverse}.rk b{font-size:13px;font-weight:900}.rk b .num{font-size:30px;line-height:1;margin-right:1px}.rk small{font-size:12px;color:var(--soft);font-feature-settings:"halt"}.rk small .num{font-size:15px;color:var(--ink)}.r1{color:light-dark(#a87400,#ffd43b)}.r2{color:light-dark(#1a6fc4,#6db8ff)}.r3{color:light-dark(#a4532a,#f0a578)}
+@media(min-width:600px){.nx>li{gap:14px}.nx .name{font-size:18px}.rk b{font-size:15px}.rk b .num{font-size:34px}.rk small{font-size:14px}.rk small .num{font-size:18px}}
+@media(max-width:359px){.nx>li>div,.nx>li{gap:4px}.nx>li>div .rk,.nx>li>div:last-child .rk{flex-direction:column;align-items:center}}
