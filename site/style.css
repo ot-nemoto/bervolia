@@ -36,7 +36,7 @@ th:first-child,td:first-child,.l{text-align:left!important}td.wrap{white-space:n
 .card{display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:center;background:var(--field);border-radius:10px;padding:12px 14px}
 .card .num{font-size:30px;line-height:1;text-align:right}.card .num small{display:block;font-size:14px;margin-top:3px}.up{color:var(--or)}
 .tag{display:inline-block;background:var(--ink);color:var(--bg);border-radius:4px;padding:0 8px;font-size:13px;font-weight:700;margin-right:6px}
-.seg{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}.seg button{padding:4px 12px}
+.seg{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}.seg button{padding:4px 12px}.tb{margin-bottom:14px}.tb button{min-height:36px;padding:2px 10px;font-size:14px}@media(max-width:599px){.tb{display:grid;grid-template-columns:repeat(4,1fr)}.tb button{padding:2px 4px}.tb button:first-child{grid-column:1/-1}}
 .facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:12px}.facts dt{font-size:13px;color:var(--soft)}.facts dd{font-size:26px;line-height:1.2}
 .chart{display:block;width:100%;height:auto;touch-action:pan-y}.chart text{fill:var(--soft);font:500 12px "Zen Kaku Gothic New",sans-serif}.chart .grid{stroke:var(--line);stroke-width:1}.chart .ln{fill:none;stroke:var(--mark);stroke-width:2;stroke-linejoin:round}.chart .dot{fill:var(--mark);stroke:var(--bg);stroke-width:2}.chart .cur[hidden]{display:none}.chart .next{fill:var(--field)}.chart .today{stroke:var(--soft)}.chart .now{fill:var(--ink);font-weight:900}.chart .dash{stroke-dasharray:3 4}.chart .cur{stroke:var(--soft);stroke-width:1}
 .flows{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px 20px}
@@ -47,9 +47,8 @@ summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:
 .chip{display:inline-block;width:10px;height:16px;border-radius:2px;margin-right:6px;vertical-align:-2px;border:1px solid light-dark(var(--line),#7fa0a6)}
 .game{display:grid;grid-template-columns:1fr auto 1fr;gap:14px;align-items:center;font-size:18px}.game>:last-child{text-align:right}.game .num{font-size:30px;line-height:1.1}.won .name{font-weight:900}.game span:not(.won)>.name{font-weight:500}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:12px}.tile{background:var(--field);border-top:6px solid light-dark(var(--t),color-mix(in srgb,var(--t) 65%,#fff));border-radius:0 0 10px 10px;padding:14px 16px;display:grid;gap:6px;align-content:start}
-.two,.filters{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .ranks{display:grid;gap:16px}.ranks li{display:grid;grid-template-columns:20px 1fr auto;gap:8px;padding:5px 0;border-bottom:1px solid var(--line);align-items:baseline}.ranks .num{font-size:19px}
-select{font:inherit;font-weight:700;color:inherit;background:var(--bg);border:2px solid var(--line);border-radius:8px;min-height:44px;width:100%;padding:4px 8px;display:block}select:focus-visible{outline:3px solid var(--or);outline-offset:2px}label{font-size:14px;color:var(--soft)}label select{color:var(--ink);font-size:16px}
 .sort{border:0;background:none;min-height:36px;padding:0 2px;color:inherit;font-size:13px}.list .on{background:var(--field)}.list td{line-height:1.45}.list th:first-child,.list td:first-child{position:sticky;left:0;background:var(--bg);z-index:1}
 .plain{margin-top:12px;background:none;border-color:#0b3b4a}.o{color:var(--mark)}.x{color:var(--soft)}
 .watch{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;justify-content:center;margin-top:10px}.btn{display:inline-flex;align-items:center;min-height:44px;padding:4px 22px;border-radius:8px;background:#ffd43b;color:#0b3b4a;font-weight:900;text-decoration:none}.btn:focus-visible{outline:3px solid var(--or);outline-offset:2px}
@@ -108,3 +107,8 @@ select{font:inherit;font-weight:700;color:inherit;background:var(--bg);border:2p
 .mt{display:inline-block;background:var(--ye);color:#0b3b4a;font-weight:900;font-size:14px;border-radius:6px;padding:2px 10px}.hero .mt{margin:6px 0 4px}.mvr{margin-top:8px}.mvr small{color:var(--soft)}
 @media(min-width:600px){.mvp{grid-template-columns:168px 1fr;gap:24px;padding:20px}.mvp h2{font-size:30px}}
 .fr{display:grid;justify-items:center;gap:5px}.ps{width:34px;padding:3px 0;border-radius:4px;background:var(--ink);color:var(--bg);font:700 15px/1 "Barlow Condensed","Arial Narrow",sans-serif;letter-spacing:.04em;text-align:center}
+/* 明日の対戦: 順位は1〜3位だけ色を変える。右のチームは勝敗を先に置き、左右対称にする */
+.nx>li{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:6px}.nx>li>div{display:flex;align-items:center;justify-content:space-between;gap:6px;white-space:nowrap}.nx>li>div:last-child>:last-child{margin-left:auto}.nx .name{font-size:17px;font-weight:900}.vs{color:var(--soft);font-size:13px;font-weight:700}
+.rk{display:flex;align-items:baseline}.nx>li>div:last-child .rk{flex-direction:row-reverse}.rk b{font-size:13px;font-weight:900}.rk b .num{font-size:30px;line-height:1;margin-right:1px}.rk small{font-size:12px;color:var(--soft);font-feature-settings:"halt"}.rk small .num{font-size:15px;color:var(--ink)}.r1{color:light-dark(#a87400,#ffd43b)}.r2{color:light-dark(#1a6fc4,#6db8ff)}.r3{color:light-dark(#a4532a,#f0a578)}
+@media(min-width:600px){.nx>li{gap:14px}.nx .name{font-size:18px}.rk b{font-size:15px}.rk b .num{font-size:34px}.rk small{font-size:14px}.rk small .num{font-size:18px}}
+@media(max-width:359px){.nx>li>div,.nx>li{gap:4px}.nx>li>div .rk,.nx>li>div:last-child .rk{flex-direction:column;align-items:center}}
