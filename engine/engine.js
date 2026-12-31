@@ -9,7 +9,7 @@ const VB = (() => {
   // 個性: 名前, 説明, 付くポジション(省略時は全員)。ポジションは、新しい世界で選手を作るときだけに使う。あとからつく個性(src/kosei.js)には関係しない
   const TRAIT = {
     clutch: ['勝負強い', '終盤（あと5点以内）になると全能力が上がる'],
-    nerv: ['あがり症', '終盤（あと5点以内）は力を出しにくい'],
+    nerv: ['あがり症', '終盤（あと5点以内）は力を出しにくいが、それまではのびのびと力を出す'],
     slow: ['スロースターター', '序盤は調子が出ないが、その後は力を増す'],
     moody: ['気分屋', '連続得点で大きく乗り、連続失点で大きく落ち込む'],
     mood: ['ムードメーカー', 'コートにいると全員の力が少し上がり、連続失点にも動じにくい'],
@@ -88,7 +88,7 @@ const VB = (() => {
   const isLate = M => Math.max(...M.sc) >= M.target - 5, isEarly = M => M.sc[0] + M.sc[1] < M.target * .5;
   const eff = (M, side, p, k) => {
     let run = clamp(side ? -M.run : M.run, -4, 4), b = 0; if (run < 0 && MOOD[side]) run *= CHEER.calm; if (has(p, 'moody')) run *= 2.6; 
-    if (has(p, 'slow')) b += isEarly(M) ? -4 : 2.5; if (isLate(M)) b += (has(p, 'clutch') ? 5 : 0) - (has(p, 'nerv') ? 5 : 0); // 両方持つと、打ち消し合う
+    if (has(p, 'slow')) b += isEarly(M) ? -4 : 2.5; b += isLate(M) ? (has(p, 'clutch') ? 5 : 0) - (has(p, 'nerv') ? 5 : 0) : has(p, 'nerv') ? 2.5 : 0; // 両方持つと、終盤は打ち消し合う。あがり症の2.5は、終盤の-5と勝率がつり合う数
     return (p[k] + tall(p, k, M.ok.jmp) - M.ok[k]) * (1 - p.f * .22) + run * .9 + b + (MOOD[side] ? CHEER.up : 0);
   };
   // ジャンプサーブ(mode は power): サーブとジャンプが高い選手だけが、rate の割合で打つ(残りは弱点を狙う)。ミスは増えるが、威力に up と、ジャンプが jmp を1超えるごとに high を足す。条件をぎりぎり満たす選手でも、点を取る割合が「弱点を狙う」を下回らない強さにしている
