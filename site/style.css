@@ -44,7 +44,7 @@ th:first-child,td:first-child,.l{text-align:left!important}td.wrap{white-space:n
 summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}summary::before{content:"＋";margin-right:8px}details[open]>summary::before{content:"－"}
 .time li{padding:8px 0;border-top:1px solid var(--line);font-size:15px}.time small{display:block}
 @media(prefers-reduced-motion:no-preference){button{transition:border-color .15s,background .15s}}
-.chip{display:inline-block;width:10px;height:16px;border-radius:2px;margin-right:6px;vertical-align:-2px;border:1px solid light-dark(var(--line),#7fa0a6)}
+.chip{display:inline-block;width:10px;height:16px;border-radius:2px;margin-right:6px;vertical-align:-2px;border:1px solid light-dark(var(--line),#7fa0a6)}.em{display:block;width:56px;height:56px;margin:0 0 6px -5px}@media(min-width:600px){.em{display:inline-block;margin:0 8px 0 0;vertical-align:-18px}}
 .game{display:grid;grid-template-columns:1fr auto 1fr;gap:14px;align-items:center;font-size:18px}.game>:last-child{text-align:right}.game .num{font-size:30px;line-height:1.1}.won .name{font-weight:900}.game span:not(.won)>.name{font-weight:500}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:12px}.tile{background:var(--field);border-top:6px solid light-dark(var(--t),color-mix(in srgb,var(--t) 65%,#fff));border-radius:0 0 10px 10px;padding:14px 16px;display:grid;gap:6px;align-content:start}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
