@@ -193,6 +193,7 @@ R2 のバケット `bervolia-state` の `master/`（本番）と `develop/`（�
 | `site/guide.js` | 手引きのページ。数字は測った結果を書き込んだもので、自動では変わらない。試合や特性の計算を変えたら測り直して直す。「1球ごとの判定」の数だけは、`engine/engine.js` の式と合うかを `test/run.js` が確かめる |
 | `site/art/`・`site/art.js` | 選手の絵、監督の絵（`c0`〜`c7`。チームの番号と同じ）、背景（`bg0`〜`bg7` は8チームの分、`bg8`〜`bg11` は予備の夜桜・藤・牡丹・すすき）。選手名で結び付け、絵のない選手は影の形で出す |
 | `site/flag.js` | 外国籍の選手の名前の横に出す国旗の絵。選手の国を足したら、ここにも足す |
+| `site/emblem/` | チームのエンブレム（`0.svg`〜`7.svg`。チームの番号と同じ）。盾の色は、`engine/engine.js` のチームの色（`site`、なければ `col`）に合わせる。チームの色を変えたら、ここも直す |
 | `tools/art.py` | 選手の絵を縮めて `site/art/` に取り込む。絵を足すときに `python3 tools/art.py <絵のフォルダー>` で使う（Pillow が要る） |
 | `site/watch.html` | 試合の観戦（`watch.js` が再生、`motion.js` が選手の動き、`tide.js` が勢いの計算） |
 | `data/state.json` | 世界の状態（R2 から取得する） |
