@@ -6,6 +6,8 @@ const el = () => ({ innerHTML: '', textContent: '', dataset: {}, style: { setPro
   try {
     // 今の名簿と、新しい世界で出ることのある国の、すべてに国旗がある
     { const FLAG = new Function(read(path.join(site, 'flag.js')) + 'return FLAG;')(), N = [...[...require('../src/cast.js').BASE.values()].map(b => b.nat).filter(Boolean), ...require('../src/people.js').ABROAD.map(x => x.nat)]; A.ok(N.length); for (const n of N) A.ok(FLAG[n], `${n} の国旗がない`); }
+    // エンブレムが8チーム分あり、盾の色がチームの色と同じ
+    { const C = require('../src/game.js').VB.CLUBS, F = fs.readdirSync(path.join(site, 'emblem')).sort(); A.deepEqual(F, C.map((_, i) => i + '.svg')); C.forEach((c, i) => A.equal(read(path.join(site, 'emblem', F[i])).match(/<\/clipPath><path d="[^"]+" fill="(#\w{6})"/)[1], c.site || c.col, c.name)); }
     const go = d => execFileSync('node', [path.join(__dirname, '../src/daily.js'), d], { stdio: 'pipe', env: { ...process.env, SHIOMI_DIR: dir, SHIOMI_SEED: 'pages' } }); for (const d of ['2027-01-01', '2027-01-15']) go(d);
     // 試合の日を4つの幅で見てから、シリーズの最後の日(28日目)と、次のシリーズの最初の日(29日目)まで進めて、もう一度見る
     for (const [innerWidth, rev] of [[320], [390], [768], [1200], [390, '2027-01-28'], [1200, '2027-01-28'], [390, '2027-01-29']]) { if (rev) go(rev);
@@ -38,6 +40,8 @@ const el = () => ({ innerHTML: '', textContent: '', dataset: {}, style: { setPro
       { const n = P => P.filter(p => p.hurt).length, c = (m, r) => (m.match(r) || []).length, a = await open('players'); A.deepEqual([c(a, /class="ht"/g), c(a, /class="kg"/g), c(a, /class="hz"/g)], [n(ps), n(ps), 0]); for (const t of L.teams) { const m = await open('t/' + t.id); A.deepEqual([c(m, /class="card pc ht"/g), c(m, /class="kg"/g), c(m, /class="hz"/g)], Array(3).fill(n(t.players)), t.name); A.ok(!/class="bd"/.test(m), t.name); } }
       // MVP: 最後の日の枠と「これまでの優勝」、選んだ選手のページだけに出る
       if (rev) { const x = JSON.parse(read(path.join(dir, 'site/data/index.json'))).leagues[0].mvp, name = ps.find(p => p.id === x.p).name, h = await open(''), fin = rev.endsWith('28'); A.equal(/最終順位/.test(h), fin); A.equal(/第2シリーズの開幕戦/.test(h), fin); A.equal((h.match(/第(\d)シリーズ 第\d+節(（[^）]+）)?(?=<\/b>)/) || [])[0], fin ? '第1シリーズ 第28節（最終節）' : '第2シリーズ 第1節'); A.equal(L.teams.reduce((a, t) => a + t.w, 0), fin ? 112 : 4); if (!fin) A.ok(!/class="mvp"/.test(h)); else A.match(h, new RegExp(`class="mvp">[\\s\\S]*?${name}[\\s\\S]*?${x.st[1] ? x.st[1] + '得点' : '好守' + x.st[5]}`)); A.match(h, new RegExp(`class="who mvr">[\\s\\S]*?${name}`)); for (const p of ps) A.equal(/第1シリーズ MVP/.test(await open('p/' + p.id)), p.id === x.p, p.name); } else A.ok(!/class="mvp"|MVP/.test(await open('')));
+      // エンブレムは、チームのページの見出しだけに、そのチームのものが出る
+      { const c = m => (m.match(/class="em"/g) || []).length; for (const t of L.teams) { const m = await open('t/' + t.id); A.ok(m.includes(`<h2><img class="em" src="emblem/${t.id}.svg" alt="">${t.name}</h2>`), t.name); A.equal(c(m), 1); } for (const h of ['', 'teams', 'players', 's/0']) A.equal(c(await open(h)), 0, h); }
       // 監督の絵は、そのチームのものが出る
       for (const t of L.teams) for (const [h, k] of [['t/', 'b'], ['s/', 'f']]) A.match(await open(h + t.id), new RegExp(`data-boss="${t.id}" aria-label="${t.boss}監督の絵を大きく見る"><img src="art/c${t.id}-${k}\\.webp`), t.name);
       // 選手のページ: ステータスは基本の値と特性の分に分かれ、足すと元の能力になる
