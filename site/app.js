@@ -205,4 +205,4 @@ addEventListener('keydown', e => { const d = { ArrowLeft: 'prev', ArrowRight: 'n
 addEventListener('hashchange', () => { big.close(); show(); });
 Promise.all([load('index.json'), load('league.json')]).then(([x, y]) => { I = x; LG = y; LG.teams.forEach(t => t.players.forEach(p => ALL.set(p.id, { ...p, club: t.id }))); if (view.team !== '' && !LG.teams[view.team]) view.team = ''; return show(); }).catch(() => { $('#main').innerHTML = '<p>データを読み込めませんでした。少し待ってから、ページを開き直してください。</p>'; });
 // 左下に版を出す。開発のページはアイコンの色も変える。手元では版がないので dev
-fetch('version.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : { v: 'dev' }).catch(() => ({ v: 'dev' })).then(({ v }) => { $('#ver').textContent = v; if (/dev/.test(v)) { const l = $('link[rel=icon]'); l.href = l.getAttribute('href').replace('%230c6f73', '%23b8431a'); } });
+fetch('version.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : { v: 'dev' }).catch(() => ({ v: 'dev' })).then(({ v }) => { $('#ver').textContent = v; if (/dev/.test(v)) { const l = $('link[rel=icon]'); l.href = l.getAttribute('href').replace('%230c6f73', '%23b8431a'); $('#top').style.background = '#b8431a'; } }); // 開発では、アイコンとヘッダーの色を変える
