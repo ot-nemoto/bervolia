@@ -29,8 +29,12 @@ const big = $('#big'), openBig = (n, st, h) => { big.setAttribute('aria-label', 
 /* ---------- 特性 ---------- */
 // バッジ。能力の名前や数の桁が違っても、大きさは同じ
 const bd = ([k, n]) => `<span class="bd"><i>${SK[SID[k]]}</i><b>+${n}</b></span>`, bds = p => (p.bg || []).slice().sort((a, b) => b[1] - a[1]), swapped = o => o === false ? '<small>いまの4つを超えず、見送り</small>' : o ? `<small>${SK[SID[o[0]]]}+${o[1]}と入れ替え</small>` : '';
-const abilities = p => { const L = bds(p), max = Math.max(110, ...p.sk); return `<section><h2>特性</h2><ul class="slots">${[0, 1, 2, 3].map(i => `<li>${L[i] ? bd(L[i]) : '<span class="bd none">空き</span>'}</li>`).join('')}</ul></section>
-  <section><h2>ステータス</h2><ul class="ab">${SK.map((n, i) => { const v = L.reduce((a, [k, x]) => a + (SID[k] === i ? x : 0), 0), base = Math.round(p.sk[i]) - v; return `<li><span>${n}</span><i><u style="width:${base / max * 100}%"></u>${v ? `<b style="width:${v / max * 100}%"></b>` : ''}</i><span class="num">${base}</span><span class="num add">${v ? `+${v}` : ''}</span></li>`; }).join('')}</ul></section>`; };
+// 能力 i のうち、特性で上がった分と、それを除いた元の値
+const up = (p, i) => (p.bg || []).reduce((a, [k, x]) => a + (SID[k] === i ? x : 0), 0), raw = (p, i) => Math.round(p.sk[i]) - up(p, i);
+// 棒。元の値のあとに、特性の分を別の色でつなぐ
+const split = (p, i) => { const v = up(p, i), max = Math.max(110, ...p.sk); return `<i><u style="width:${raw(p, i) / max * 100}%"></u>${v ? `<b style="width:${v / max * 100}%"></b>` : ''}</i>`; }, plus = v => `<span class="num add">${v ? `+${v}` : ''}</span>`;
+const abilities = p => { const L = bds(p); return `<section><h2>特性</h2><ul class="slots">${[0, 1, 2, 3].map(i => `<li>${L[i] ? bd(L[i]) : '<span class="bd none">空き</span>'}</li>`).join('')}</ul></section>
+  <section><h2>ステータス</h2><ul class="ab">${SK.map((n, i) => `<li><span>${n}</span>${split(p, i)}<span class="num">${raw(p, i)}</span>${plus(up(p, i))}</li>`).join('')}</ul></section>`; };
 // 調子の波。過去14日・今日・これから15日の30日分。波は決まった形なので、記録がない日も、これからの日も描ける。biorhythm(p, n): 今日から n 日後の値
 const biorhythm = (p, n) => p.cd[4] * Math.sin(2 * Math.PI * (p.cd[5] + n / p.cd[3]));
 const wavy = (p, W, H) => { if (!p.cd) return ''; const A = -14, B = 15, v = n => Math.round(biorhythm(p, n) * 10) / 10, up = v(0) - v(-1), k = lv(p.cd[0]), L = 22, M = Math.max(9, p.cd[4]), X = n => +(L + (W - L - 6) * (n - A) / (B - A)).toFixed(1), Y = a => +(16 + (H - 36) * (1 - a / M) / 2).toFixed(1), day = n => n ? `${Math.abs(n)}日${n < 0 ? '前' : '後'}` : '今日', N = Array.from({ length: B - A + 1 }, (_, i) => A + i), path = (a, b) => 'M' + Array.from({ length: (b - a) * 4 + 1 }, (_, i) => a + i / 4).map(n => `${X(n)} ${Y(biorhythm(p, n))}`).join('L'); // 線は、1日を4つに分けて角をなくす
@@ -54,8 +58,8 @@ function line(pts, o) { // pts: [横の値, 縦の値, 吹き出し]。1系列�
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(o.label)}" data-pts="${esc(JSON.stringify(P))}">${g.join('')}${(o.x || []).map(([v, t], i, a) => `<text x="${x(v)}" y="${H - 6}" text-anchor="${a.length < 2 ? 'middle' : i ? i === a.length - 1 ? 'end' : 'middle' : 'start'}">${t}</text>`).join('')}<path class="ln" d="M${P.map(p => p[0] + ' ' + p[1]).join('L')}"/><line class="cur" y1="${T}" y2="${H - B}" hidden/><circle class="dot" r="4.5" cx="${x(e[0])}" cy="${y(e[1])}"/></svg>`;
 }
 const tip = $('#tip'), hide = () => { tip.hidden = true; document.querySelectorAll('.chart').forEach(s => { const P = JSON.parse(s.dataset.pts), e = P[s.dataset.now ?? P.length - 1], c = s.querySelector('.dot'); c.setAttribute('cx', e[0]); c.setAttribute('cy', e[1]); s.querySelector('.cur').setAttribute('hidden', ''); }); };
-// 簡易ステータス。選手の名前にカーソルを乗せると出す。数字は特性の分も足した今の値
-const quick = p => `<div class="qh" style="--t:${T(p.club).col}"><span class="face">${pic(p, 'f')}</span><p><b>${esc(p.name)}</b>${esc(T(p.club).short)}　${p.h}cm</p></div><ul>${SK.map((n, i) => `<li>${n}<i><u style="width:${p.sk[i] / Math.max(110, ...p.sk) * 100}%"></u></i><b class="num">${Math.round(p.sk[i])}</b></li>`).join('')}</ul>`;
+// 簡易ステータス。選手の名前にカーソルを乗せると出す。数字は元の能力と、特性で上がった分
+const quick = p => `<div class="qh" style="--t:${T(p.club).col}"><span class="face">${pic(p, 'f')}</span><p><b>${esc(p.name)}</b>${esc(T(p.club).short)}　${p.h}cm</p></div><ul>${SK.map((n, i) => `<li>${n}${split(p, i)}<b class="num">${raw(p, i)}</b>${plus(up(p, i))}</li>`).join('')}</ul>`;
 // 個性の説明か、選手の簡易ステータス。札や名前の下に出し、下に入らなければ上に出す
 let on = null;
 const tell = b => { if (b === on && !tip.hidden) return; on = b; const p = b.dataset.tip === undefined && person(b.dataset.go.slice(2)); tip.className = p ? 'qs' : ''; if (p) tip.innerHTML = quick(p); else tip.textContent = b.dataset.tip; tip.hidden = false; tip.style.left = 0; const r = b.getBoundingClientRect(), h = tip.offsetHeight; tip.style.left = Math.max(8, Math.min(document.documentElement.clientWidth - tip.offsetWidth - 8, r.left)) + 'px'; tip.style.top = (r.bottom + 8 + h > innerHeight ? Math.max(8, r.top - h - 8) : r.bottom + 8) + 'px'; }, told = e => e.target.closest && e.target.closest('[data-tip]'), named = e => e.pointerType !== 'touch' && !e.buttons && e.target.closest && e.target.closest('[data-go^="p/"]');
@@ -113,10 +117,11 @@ function teamPage(id) {
 const ST = [['m', '試合'], ['pt', '得点'], ['kl', 'スパイク'], ['bk', 'ブロック'], ['ace', 'エース'], ['dg', '好守'], ['as', 'アシスト']], SV = [['h', '身長'], ...SK.map((n, i) => ['s' + i, n])];
 const tall = t => { const P = t.players.filter(p => p.first); return (P.reduce((n, p) => n + p.h, 0) / P.length).toFixed(1); };
 // view.m は、選手一覧で見る数字。sk: 能力、st: シリーズ成績(p.st)、to: トータル成績(p.c)。m を渡すと、一覧の選択に関係なく、その成績になる
-const val = (p, k, m = view.m) => k === 'h' ? p.h : k[0] === 's' && k.length === 2 ? Math.round(p.sk[k[1]]) : (p[m === 'to' ? 'c' : 'st'] || [])[ST.findIndex(x => x[0] === k)] || 0;
+// view.x は、能力に特性の分を含めるか。最初は含めない
+const val = (p, k, m = view.m) => k === 'h' ? p.h : k[0] === 's' && k.length === 2 ? view.x ? Math.round(p.sk[k[1]]) : raw(p, +k[1]) : (p[m === 'to' ? 'c' : 'st'] || [])[ST.findIndex(x => x[0] === k)] || 0;
 const since = () => LG.from ? `このシリーズの成績は、第${LG.from}節から集計しています。` : '';
 const cols = () => { const C = view.m === 'sk' ? SV : ST; if (!C.some(c => c[0] === view.k)) view.k = C[view.m === 'sk' ? 0 : 1][0]; return C; };
-const sum = p => p.sk.reduce((a, b) => a + b, 0);
+const sum = p => p.sk.reduce((a, b, i) => a + b - (view.x ? 0 : up(p, i)), 0);
 const listed = () => (cols(), [...ALL.values()].filter(p => view.team === '' || p.club === +view.team).sort((a, b) => val(b, view.k) - val(a, view.k) || sum(b) - sum(a)));
 // 前後の選手。選手一覧から来たとき(window.history.state.list)は一覧の順、それ以外は同じチームの順。端まで行ったら反対の端に戻る
 function around(id) {
@@ -131,7 +136,7 @@ function step(d) { const [k, id] = here().split('/'), a = k === 'p' && around(id
 function players() {
   const C = cols(), L = listed();
   const seg = (n, k, O) => `<div class="seg${k === 'team' ? ' tb' : ''}" role="group" aria-label="${n}">${O.map(([v, t, on]) => `<button data-${k}="${v}" aria-pressed="${on}">${t}</button>`).join('')}</div>`;
-  return `<section><h2>リーグの全選手</h2>${seg('見る数字', 'view', [['sk', '能力'], ['st', 'シリーズ成績'], ['to', 'トータル成績']].map(([v, t]) => [v, t, view.m === v]))}${seg('チーム', 'team', [['', '全チーム', view.team === ''], ...LG.teams.map(t => [t.id, chip(t.id) + esc(t.short), String(view.team) === String(t.id)])])}
+  return `<section><h2>リーグの全選手</h2>${seg('見る数字', 'view', [['sk', '能力'], ['st', 'シリーズ成績'], ['to', 'トータル成績']].map(([v, t]) => [v, t, view.m === v]))}${seg('チーム', 'team', [['', '全チーム', view.team === ''], ...LG.teams.map(t => [t.id, chip(t.id) + esc(t.short), String(view.team) === String(t.id)])])}${view.m === 'sk' ? `<button class="sw" role="switch" aria-checked="${!!view.x}" data-trait><i></i>特性を含む</button>` : ''}
   <div class="scroll"><table class="list"><thead><tr><th>選手</th>${C.map(([k, n]) => `<th ${k === view.k ? 'aria-sort="descending"' : ''}><button class="sort" data-sort="${k}">${n}${k === view.k ? '▼' : ''}</button></th>`).join('')}</tr></thead><tbody>${L.map(p => `<tr${p.hurt ? ' class="ht"' : ''}><td><div class="who">${face(p, mark(p))}<div>${nm(p.id)}${flag(p)}${aid(p)}<br><span class="soft">${chip(p.club)}${esc(T(p.club).short)}</span></div></div></td>${C.map(([k]) => `<td class="num${k === view.k ? ' on' : ''}">${val(p, k)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></section>`;
 }
 // 個性のバッジ。説明は data-tip に入れ、マウスを乗せる・押す・キーボードで選ぶと、吹き出しで出す
@@ -202,7 +207,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const s = b.dataset;
   if (s.art) return openArt(ALL.get(s.art)); if (s.boss) return openBoss(T(+s.boss)); if (s.close) return big.close(); if (s.jump) return $('#' + s.jump).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
   if (s.step) step(s.step); else if (s.go !== undefined) { if (location.hash.slice(1) === s.go) show(); else { const list = /^p\//.test(s.go) && here() === 'players' && !!b.closest('.list'); location.hash = s.go; if (list) window.history.replaceState({ list }, ''); } }
-  else if (s.view || s.sort || s.stats || s.team !== undefined) { if (s.team !== undefined) view.team = s.team; if (s.view) view.m = s.view; if (s.sort) view.k = s.sort; if (s.stats) Object.assign(view, { m: 'st', k: 'pt', team: '' }); store.set('view', view); if (s.stats) { location.hash = 'players'; return; } show(true).then(() => { const q = s.sort ? $(`[data-sort="${s.sort}"]`) : s.team !== undefined ? $(`[data-team="${s.team}"]`) : $(`[data-view="${s.view}"]`); if (q) q.focus(); }); }
+  else if (s.view || s.sort || s.stats || s.team !== undefined || s.trait !== undefined) { if (s.trait !== undefined) view.x = !view.x; if (s.team !== undefined) view.team = s.team; if (s.view) view.m = s.view; if (s.sort) view.k = s.sort; if (s.stats) Object.assign(view, { m: 'st', k: 'pt', team: '' }); store.set('view', view); if (s.stats) { location.hash = 'players'; return; } show(true).then(() => { const q = s.trait !== undefined ? $('[data-trait]') : s.sort ? $(`[data-sort="${s.sort}"]`) : s.team !== undefined ? $(`[data-team="${s.team}"]`) : $(`[data-view="${s.view}"]`); if (q) q.focus(); }); }
 });
 big.addEventListener('click', e => { if (e.target === big) big.close(); }); // 絵の外を押したとき
 addEventListener('keydown', e => { const d = { ArrowLeft: 'prev', ArrowRight: 'next' }[e.key]; if (d && !$('#step').hidden && !big.open && !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.target.closest('input,select,textarea,.scroll')) { e.preventDefault(); step(d); } });
