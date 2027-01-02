@@ -17,8 +17,8 @@ const el = () => ({ innerHTML: '', textContent: '', dataset: {}, style: { setPro
         document: { querySelector: $, querySelectorAll: () => [], addEventListener: noop, documentElement: el(), createElement: el, title: '' },
         fetch: async u => { const f = path.join(dir, 'site', u.split('?')[0]), ok = fs.existsSync(f); return { ok, status: ok ? 200 : 404, json: async () => JSON.parse(read(f)) }; } });
       X.window = X; for (const f of ['art.js', 'flag.js', 'guide.js', 'app.js']) vm.runInContext(read(path.join(site, f)), X, { filename: f }); await new Promise(r => setTimeout(r, 200));
-      // ヘッダーの色が変わるのは、開発の版だけ。本番の版と、版を読めないとき(幅768で試す)は変わらない
-      A.equal($('#ver').textContent, ver); A.equal($('#top').style.background, /dev/.test(ver) ? '#b8431a' : undefined);
+      // タブのアイコンの色が変わるのは、開発の版だけ。ヘッダーの色は、いつも変わらない。本番の版と、版を読めないとき(幅768で試す)は、アイコンも変わらない
+      A.equal($('#ver').textContent, ver); A.equal($('link[rel=icon]').href, /dev/.test(ver) ? '' : undefined); A.equal($('#top').style.background, undefined);
       const L = JSON.parse(read(path.join(dir, 'site/data/league.json'))), ps = L.teams.flatMap(t => t.players);
       const open = async h => { location.hash = '#' + h; await X.show(); const m = $('#main').innerHTML; A.ok(m && !/見つかりませんでした|読み込めませんでした/.test(m), `${h || 'リーグ'} のページが作れない（幅${innerWidth}）`); A.ok(!/undefined|NaN|\[object/.test(m), `${h || 'リーグ'} のページに値の抜けがある（幅${innerWidth}）`); A.ok(!/\d月\d|>\d+\/\d+<|\d+\/\d+[は　]/.test(m), `${h || 'リーグ'} のページに日付がある（幅${innerWidth}）`); return m; };
       A.match(await open(''), /class="wake"/); for (const h of ['players', 'teams', 'guide', ...L.teams.flatMap((_, i) => ['t/' + i, 's/' + i])]) await open(h);
@@ -59,8 +59,7 @@ const el = () => ({ innerHTML: '', textContent: '', dataset: {}, style: { setPro
     { const icon = f => (read(path.join(__dirname, '../site', f)).match(/<link rel="icon"[^\n]*?\/svg>">/) || [])[0]; A.ok(icon('index.html')); A.equal(icon('watch.html'), icon('index.html'));
       // 開発での色の変え方も、app.js と watch.js で同じ
       const dev = f => (read(path.join(__dirname, '../site', f)).match(/if \(\/dev\/\.test\([\w.]+\)\) \{[^\n]*?\.replace\('(%23\w{6})', '(%23\w{6})'\)/) || []).slice(1); A.equal(dev('app.js').length, 2); A.deepEqual(dev('watch.js'), dev('app.js')); A.ok(icon('watch.html').includes(dev('watch.js')[0]));
-      // ヘッダーと観戦の上の帯は、開発のアイコンと同じ色
-      const top = f => (read(path.join(__dirname, '../site', f)).match(/if \(\/dev\/\.test\([^\n]*?\$\('#?(?:top|hd)'\)\.style\.background = '#(\w{6})'/) || [])[1]; for (const f of ['app.js', 'watch.js']) { A.equal('%23' + top(f), dev(f)[1], f); A.equal(read(path.join(__dirname, '../site', f)).split("{ v: '' }").length, 3, `${f}: 版を読めないときは空にする`); } }
+      for (const f of ['app.js', 'watch.js']) A.equal(read(path.join(__dirname, '../site', f)).split("{ v: '' }").length, 3, `${f}: 版を読めないときは空にする`); }
     console.log('全部のページを作れました');
   } finally { fs.rmSync(dir, { recursive: true }); }
 })().catch(e => { console.error(e); process.exit(1); });
